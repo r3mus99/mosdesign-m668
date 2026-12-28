@@ -1,1 +1,21 @@
-# mosdesign-m668
+# Mosdesign M668 — Musical Christmas Lights Emulator
+
+A self-contained, 100% offline, photorealistic browser emulator of the classic 1990s **Mosdesign M668** 25-melody musical Christmas lights controller.
+
+## Features
+
+- **Authentic 5-Channel SCR Lighting (`S1`–`S5`)**: 29 miniature incandescent glass bulbs across all 5 hardware outputs — Red (`S1`), Golden Yellow (`S2`), Green (`S3`), Blue (`S4`), and Clear Warm White (`S5`) — rendered via pixel-aligned additive lightmaps with tungsten warm-up and cool-down inertia.
+- **25 Classic M668 Christmas Melodies**: 4-bit quantized dual-tone piezo synthesizer (Web Audio `AudioWorklet` with `ScriptProcessorNode` fallback) with subtle RC clock drift.
+- **Original 1990s Box Controls**:
+  - **`LIGHTS`** (`OFF` / `STEADY` / `FLASH`) — 3-position slide switch controlling off, all-on steady glow, or 5-channel animated light patterns.
+  - **`MUSIC`** (`OFF` / `ON`) — independent 2-position slide switch for audio playback without interrupting the lights.
+  - **`PUSH`** — round red button to skip to the next melody/program.
+  - **`VOLUME`** — matte rotary knob (drag, scroll wheel, click-step, or arrow keys).
+  - **`POWER`** — glowing red LED indicator.
+- **Single-File & Zero Dependencies**: Everything (raster assets, audio synth, and sequencer) is bundled inside [`index.html`](./index.html) (~376 KB).
+
+## Usage
+
+Open `index.html` directly in any modern browser, or enable **GitHub Pages** on the `main` branch (`Settings → Pages → Source: Deploy from a branch → main / (root)`) to run it live at:
+
+`https://r3mus99.github.io/mosdesign-m668/`
