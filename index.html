@@ -662,15 +662,44 @@
         registerProcessor('m668-synth-processor', M668SynthesizerProcessor);
       `;
 
+      const SILENT_WAV_URI = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+
       class M668AudioEngine {
         constructor() {
           this.ctx = null; this.node = null; this.master = null;
           this.volume = 0.70; this.musicEnabled = false; this.ready = false;
           this.initPromise = null;
+          this.iosUnlocked = false;
+          this.iosAudioEl = null;
           this.fb = { freq1: 0, freq2: 0, phase1: 0, phase2: 0, env1: 0, env2: 0, decay1: 0.9999, decay2: 0.9999, active: false };
         }
-        /* Synchronous unlock inside iOS Safari touch/click gesture before any await */
+        /* Synchronous unlock inside iOS Safari touch/click gesture before any await.
+           Sets audioSession to 'playback' (iOS 16.4+) + plays silent HTML5 <audio> fallback
+           so Web Audio plays through the iPhone speaker even when Silent Mode is ON. */
         unlockSync() {
+          if (typeof navigator !== 'undefined' && navigator.audioSession) {
+            try {
+              if (navigator.audioSession.type !== 'playback') {
+                navigator.audioSession.type = 'playback';
+              }
+            } catch (e) {}
+          }
+          if (!this.iosUnlocked && typeof Audio !== 'undefined') {
+            try {
+              if (!this.iosAudioEl) {
+                const el = new Audio(SILENT_WAV_URI);
+                el.setAttribute('playsinline', '');
+                el.preload = 'auto';
+                this.iosAudioEl = el;
+              }
+              const p = this.iosAudioEl.play();
+              if (p && typeof p.then === 'function') {
+                p.then(() => { this.iosUnlocked = true; }).catch(() => {});
+              } else {
+                this.iosUnlocked = true;
+              }
+            } catch (e) {}
+          }
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (!AudioCtx) return;
           if (!this.ctx) this.ctx = new AudioCtx();
