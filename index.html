@@ -419,292 +419,299 @@
       }
 
       /* ==========================================================================
-         2. M668 RC CLOCK DIVIDER (~65,536 Hz) & 25 CHRISTMAS MELODIES
+         2. M668 MEASURED HARDWARE PITCH TABLE & 25 EXACT ROM MELODIES
+            Extracted directly from real Mosdesign M668 chip audio (44.1 kHz)
          ========================================================================== */
-      const NOMINAL_CLOCK_HZ = 65536;
-      let currentClockHz = NOMINAL_CLOCK_HZ;
-
+      // Exact measured frequencies (Hz) of the real M668 ROM clock divider table
       const NOTE_FREQS = {
         'R': 0,
-        'G2': 98.00, 'A2': 110.00, 'AS2': 116.54, 'B2': 123.47,
-        'C3': 130.81, 'CS3': 138.59, 'D3': 146.83, 'DS3': 155.56, 'E3': 164.81, 'F3': 174.61, 'FS3': 185.00, 'G3': 196.00, 'GS3': 207.65, 'A3': 220.00, 'AS3': 233.08, 'B3': 246.94,
-        'C4': 261.63, 'CS4': 277.18, 'D4': 293.66, 'DS4': 311.13, 'E4': 329.63, 'F4': 349.23, 'FS4': 369.99, 'G4': 392.00, 'GS4': 415.30, 'A4': 440.00, 'AS4': 466.16, 'B4': 493.88,
-        'C5': 523.25, 'CS5': 554.37, 'D5': 587.33, 'DS5': 622.25, 'E5': 659.25, 'F5': 698.46, 'FS5': 739.99, 'G5': 783.99, 'GS5': 830.61, 'A5': 880.00, 'AS5': 932.33, 'B5': 987.77,
-        'C6': 1046.50
+        'GS3': 205.51, 'A3': 217.74, 'AS3': 230.85, 'B3': 244.41,
+        'C4': 258.57, 'CS4': 274.68, 'DS4': 307.58, 'E4': 329.61,
+        'F4': 348.61, 'FS4': 367.98, 'G4': 390.36, 'GS4': 414.86,
+        'A4': 435.70, 'AS4': 466.11, 'B4': 492.55,
+        'C5': 522.97, 'CS5': 549.86, 'DS5': 614.54,
+        'F5': 696.80, 'FS5': 736.22, 'G5': 780.56, 'GS5': 829.31,
+        'C6': 1045.31
       };
 
-      function quantizeToChipClock(note) {
-        const ideal = NOTE_FREQS[note] || 0;
-        if (ideal <= 0) return { freq: 0, div: 0 };
-        const div = Math.max(16, Math.round(NOMINAL_CLOCK_HZ / ideal));
-        return { freq: currentClockHz / div, div };
+      let currentDriftRatio = 1.0;
+
+      function getChipFreq(note) {
+        const hz = NOTE_FREQS[note] || 0;
+        return hz > 0 ? hz * currentDriftRatio : 0;
       }
 
       function decodeSeq(str) {
         return str.trim().split(/\s+/).map((tok) => {
-          const [notes, d] = tok.split(':');
-          const [a, b] = notes.split('/');
-          return [a, b, Number(d)];
+          const [note, d] = tok.split(':');
+          return [note, Number(d)];
         });
       }
 
+      // All 25 authentic M668 ROM melodies (exact extracted pitch & hardware tick multiples)
       const RAW_CAROLS = [
   {
     "id": 1,
     "title": "Angels We Have Heard on High",
     "sk": "Počúvajte, čo sa deje (Gloria in excelsis Deo)",
-    "bpm": 132,
+    "tickMs": 314.31,
     "lightMode": 0,
-    "s": "A4/F3:4 A4/C4:4 A4/F3:4 C5/A3:4 C5/F3:6 AS4/G3:2 A4/F3:4 R/C4:4 A4/F3:4 G4/C3:4 A4/F3:4 C5/A3:4 A4/F3:6 G4/C3:2 F4/F3:4 R/C3:4 A4/F3:4 A4/C4:4 A4/F3:4 C5/A3:4 C5/F3:6 AS4/G3:2 A4/F3:4 R/C4:4 A4/F3:4 G4/C3:4 A4/F3:4 C5/A3:4 A4/F3:6 G4/C3:2 F4/F3:4 R/C3:4 C5/F3:6 D5/D3:2 C5/F3:2 AS4/G3:2 A4/A3:2 AS4/G3:2 AS4/G3:6 C5/E3:2 AS4/G3:2 A4/F3:2 G4/E3:2 A4/F3:2 A4/F3:6 AS4/D3:2 A4/F3:2 G4/E3:2 F4/D3:2 G4/E3:2 G4/C3:6 C4/G3:2 C4/C3:4 R/G3:4 F4/F3:4 G4/E3:4 A4/F3:4 AS4/D3:4 A4/C3:4 R/G3:4 G4/C3:4 R/E3:4 F4/F3:8 R/C3:4"
+    "s": "AS4:2 AS4:2 AS4:2 CS5:2 CS5:2 FS4:1 B4:1 AS4:1 FS4:1 CS4:1 AS3:1 AS4:1 FS4:1 GS4:1 F4:1 AS4:1 FS4:1 CS5:2 AS4:2 FS4:1 GS4:1 FS4:1 AS3:1 CS4:1 FS4:1 CS5:1 AS4:1 FS4:1 CS4:1 DS5:1 CS5:1 B4:1 AS4:1 B4:1 FS4:1 DS4:1 B3:1 CS5:1 B4:1 AS4:1 GS4:1 AS4:1 FS4:1 CS4:1 B3:1 B4:1 AS4:1 GS4:1 FS4:1 GS4:2 GS3:1 CS4:1 CS4:4 FS4:1 AS3:1 GS4:1 GS3:1 AS4:1 FS4:1 B4:1 FS4:1 AS4:1 FS4:1 E4:1 B3:1 GS4:1 F4:1 CS4:1 B3:1 FS4:3"
   },
   {
     "id": 2,
     "title": "Silent Night",
     "sk": "Tichá noc, svätá noc",
-    "bpm": 94,
+    "tickMs": 235.85,
     "lightMode": 3,
-    "s": "G4/E4:6 A4/F4:2 G4/E4:4 E4/C4:6 R/G3:6 G4/E4:6 A4/F4:2 G4/E4:4 E4/C4:6 R/G3:6 D5/B4:6 R/G3:2 D5/B4:4 B4/G4:6 R/D3:6 C5/E4:6 R/G3:2 C5/E4:4 G4/E4:6 R/C3:6 A4/F4:6 R/C4:2 A4/F4:4 C5/A4:6 B4/G4:2 A4/F4:4 G4/E4:6 A4/F4:2 G4/E4:4 E4/C4:6 R/G3:6 A4/F4:6 R/C4:2 A4/F4:4 C5/A4:6 B4/G4:2 A4/F4:4 G4/E4:6 A4/F4:2 G4/E4:4 E4/C4:6 R/G3:6 D5/B4:6 R/G3:2 D5/B4:4 F5/D5:6 D5/B4:2 B4/G4:4 C5/E4:6 R/G3:6 E5/G4:6 R/C4:6 C5/E4:6 G4/E4:2 E4/C4:4 G4/D4:6 F4/B3:2 D4/B3:4 C4/C3:12 R/R:4"
+    "s": "GS4:3 AS4:1 GS4:2 F4:2 CS4:2 GS3:2 GS4:3 AS4:1 GS4:2 F4:2 CS4:2 GS3:2 DS5:4 DS5:2 C5:2 AS3:2 C4:2 CS5:4 CS5:2 GS4:2 DS4:2 F4:2 AS4:4 AS4:2 CS5:3 C5:1 AS4:2 GS4:3 AS4:1 GS4:2 F4:2 CS4:2 GS3:2 DS5:4 DS5:2 FS5:3 DS5:1 C5:2 CS5:2 F4:2 DS4:2 F5:2 CS4:2 GS3:2 CS5:2 GS4:2 F4:2 GS4:3 FS4:1 DS4:2 CS4:3"
   },
   {
     "id": 3,
     "title": "Away in a Manger",
     "sk": "V jasličkách na slame",
-    "bpm": 112,
+    "tickMs": 313.75,
     "lightMode": 3,
-    "s": "C5/A4:4 C5/A4:4 AS4/G4:4 A4/F4:4 A4/F4:4 G4/E4:4 F4/D4:4 F4/D4:4 E4/C4:4 D4/AS3:6 R/F3:2 D4/AS3:4 E4/C4:4 F4/D4:4 G4/E4:4 F4/D4:4 D4/AS3:4 A4/F4:4 G4/E4:4 F4/D4:4 D4/AS3:4 C4/C3:6 R/G3:2 C5/A4:4 C5/A4:4 C5/A4:4 AS4/G4:4 A4/F4:4 A4/F4:4 G4/E4:4 F4/D4:4 F4/D4:4 E4/C4:4 D4/AS3:6 R/F3:2 D4/AS3:4 AS4/G4:4 A4/F4:4 G4/E4:4 A4/F4:4 G4/E4:4 F4/D4:4 G4/E4:4 D4/AS3:4 E4/C4:4 F4/F3:10 R/R:4"
+    "s": "CS5:2 CS5:1 AS3:1 CS4:1 B4:1 AS4:2 AS4:1 FS4:1 CS4:1 GS4:1 FS4:2 FS4:2 F4:2 DS4:2 CS4:4 CS4:2 B4:1 GS4:1 F4:1 AS4:1 GS4:2 AS4:2 GS4:2 FS4:2 GS4:2 DS4:2 F4:2 FS4:3"
   },
   {
     "id": 4,
     "title": "We Three Kings",
     "sk": "Traja králi od východu",
-    "bpm": 126,
+    "tickMs": 275.09,
     "lightMode": 2,
-    "s": "B4/E3:6 R/B3:2 A4/B2:4 G4/E3:6 R/B3:2 E4/B2:4 FS4/B2:4 G4/DS3:4 FS4/B2:4 E4/E3:8 R/B3:4 B4/E3:6 R/B3:2 A4/B2:4 G4/E3:6 R/B3:2 E4/B2:4 FS4/B2:4 G4/DS3:4 FS4/B2:4 E4/E3:8 R/B3:4 G4/G3:6 R/D4:2 G4/D3:4 A4/D3:6 R/A3:2 A4/D3:4 B4/G3:6 R/D4:2 B4/D3:4 D5/G3:4 C5/E3:4 B4/D3:4 A4/D3:4 B4/FS3:4 A4/D3:4 G4/G3:6 R/D4:2 FS4/D3:4 E4/E3:8 R/B3:4 FS4/D3:6 A4/A3:6 G4/G3:6 R/D4:2 G4/D3:4 G4/G3:6 R/D4:2 D4/D3:4 G4/G3:6 R/D4:2 E4/C3:4 G4/G3:8 R/D4:4 G4/G3:6 R/D4:2 G4/D3:4 G4/G3:6 R/D4:2 D4/D3:4 G4/G3:6 R/D4:2 E4/C3:4 G4/G3:8 R/D4:4 G4/G3:6 R/D4:2 A4/D3:4 B4/G3:6 R/D4:2 C5/C3:4 B4/G3:6 R/D4:2 A4/D3:4 B4/G3:6 R/D4:2 A4/D3:4 G4/G3:6 R/D4:2 G4/D3:4 G4/G3:6 R/D4:2 D4/D3:4 G4/G3:6 R/D4:2 E4/C3:4 G4/G3:10 R/R:2"
+    "s": "C5:2 AS4:1 GS4:2 F4:1 G4:1 GS4:1 G4:1 F4:1 C4:1 GS3:1 C5:2 AS4:1 GS4:2 F4:1 G4:1 GS4:1 G4:1 F4:1 C4:1 GS3:1 GS4:2 GS4:1 AS4:2 AS4:1 C5:2 C5:1 DS5:1 CS5:1 C5:1 AS4:1 C5:1 AS4:1 GS4:2 G4:1 F4:7"
   },
   {
     "id": 5,
     "title": "Jingle Bells",
     "sk": "Rolničky, rolničky",
-    "bpm": 154,
+    "tickMs": 196.55,
     "lightMode": 1,
-    "s": "E4/C3:4 E4/G3:4 E4/C3:4 R/G3:4 E4/C3:4 E4/G3:4 E4/C3:4 R/G3:4 E4/C3:4 G4/E3:4 C4/C3:6 D4/G3:2 E4/C3:8 R/G3:8 F4/F3:4 F4/C4:4 F4/F3:6 F4/C4:2 F4/F3:4 E4/C3:4 E4/G3:4 E4/C3:2 E4/G3:2 E4/G3:4 D4/B3:4 D4/G3:4 E4/C3:4 D4/G3:8 G4/B3:8 E4/C3:4 E4/G3:4 E4/C3:4 R/G3:4 E4/C3:4 E4/G3:4 E4/C3:4 R/G3:4 E4/C3:4 G4/E3:4 C4/C3:6 D4/G3:2 E4/C3:8 R/G3:8 F4/F3:4 F4/C4:4 F4/F3:6 F4/C4:2 F4/F3:4 E4/C3:4 E4/G3:4 E4/C3:2 E4/G3:2 G4/G3:4 G4/B3:4 F4/D3:4 D4/G3:4 C4/C3:10 R/R:4"
+    "s": "F5:2 F5:2 F5:2 GS4:2 F5:2 F5:2 F5:2 GS4:2 F5:2 GS5:2 CS5:3 DS5:1 F5:2 GS4:2 AS4:2 C5:2 FS5:2 FS5:2 FS5:3 FS5:1 FS5:2 F5:2 F5:2 F5:2 GS5:2 GS5:2 FS5:2 DS5:2 CS5:8"
   },
   {
     "id": 6,
     "title": "We Wish You a Merry Christmas",
     "sk": "Želáme vám veselé Vianoce",
-    "bpm": 144,
+    "tickMs": 314.24,
     "lightMode": 0,
-    "s": "D4/G3:4 G4/G3:4 G4/B3:2 A4/D4:2 G4/B3:2 FS4/D4:2 E4/C3:4 E4/G3:4 E4/C3:4 A4/A3:4 A4/C4:2 B4/E4:2 A4/C4:2 G4/E4:2 FS4/D3:4 D4/A3:4 D4/D3:4 B4/G3:4 B4/B3:2 C5/D4:2 B4/B3:2 A4/D4:2 G4/E3:4 E4/C3:4 D4/B3:2 D4/B3:2 E4/C3:4 A4/D3:4 FS4/D3:4 G4/G3:6 R/D4:2 D4/G3:4 G4/G3:4 G4/B3:4 G4/D4:4 FS4/D3:6 R/A3:2 FS4/D3:4 G4/G3:4 FS4/D3:4 E4/C3:4 D4/D3:6 R/A3:2 A4/D3:4 B4/G3:4 A4/D3:4 G4/B3:4 D5/G3:4 D4/G3:4 D4/B3:2 D4/B3:2 E4/C3:4 A4/D3:4 FS4/D3:4 G4/G3:10 R/R:4"
+    "s": "GS4:2 CS5:1 CS4:1 CS5:1 DS5:1 CS5:1 C5:1 AS4:1 FS4:1 AS4:1 FS4:1 AS4:1 FS4:1 DS5:1 DS4:1 DS5:1 F5:1 DS5:1 CS5:1 C5:1 GS4:1 GS4:1 DS4:1 GS4:1 DS4:1 F5:1 CS4:1 F5:1 FS5:1 F5:1 DS5:1 CS5:1 FS4:1 AS4:1 DS4:1 GS4:1 GS4:1 AS4:1 FS4:1 DS5:1 DS4:1 C5:1 GS3:1 CS5:3"
   },
   {
     "id": 7,
     "title": "Twelve Days Of Christmas",
     "sk": "Dvanásť vianočných dní",
-    "bpm": 140,
+    "tickMs": 274.69,
     "lightMode": 2,
-    "s": "C4/F3:2 C4/F3:2 C4/C4:4 F4/F3:2 F4/F3:2 F4/C4:4 E4/C3:2 F4/F3:2 G4/C3:2 A4/F3:2 AS4/D3:2 G4/C3:2 A4/F3:4 AS4/G3:2 C5/C3:2 D5/AS2:4 C5/C3:2 AS4/G3:2 A4/F3:4 G4/C3:4 F4/F3:6 R/C4:2 C5/C3:6 D5/G3:2 B4/G3:4 C5/C3:6 R/G3:2 C5/F3:2 AS4/G3:2 A4/F3:2 G4/E3:2 F4/D3:4 AS4/G3:4 D4/AS2:4 F4/F3:4 G4/C3:6 F4/F3:2 F4/F3:8 R/R:4"
+    "s": "CS4:1 CS4:1 CS4:2 FS4:1 FS4:1 FS4:2 F4:1 FS4:1 GS4:1 AS4:1 B4:1 GS4:1 AS4:1 FS4:1 AS4:1 C5:1 CS5:1 CS4:1 DS5:1 B4:1 AS4:1 FS4:1 GS4:2 FS4:4"
   },
   {
     "id": 8,
     "title": "Up On The Housetop",
     "sk": "Hore na streche (Santa Claus)",
-    "bpm": 148,
+    "tickMs": 275.00,
     "lightMode": 1,
-    "s": "C5/F3:4 C5/C4:2 D5/F3:2 C5/C4:4 A4/F3:4 F4/F3:4 A4/C4:4 C5/F3:6 R/C4:2 D5/AS2:4 D5/F3:4 C5/F3:4 A4/C4:4 G4/C3:4 C5/G3:4 C5/C3:6 R/G3:2 C5/F3:4 C5/C4:2 D5/F3:2 C5/C4:4 A4/F3:4 F4/F3:4 A4/C4:4 C5/F3:6 R/C4:2 D5/AS2:4 D5/F3:2 D5/AS2:2 C5/F3:4 A4/C4:2 A4/C4:2 G4/C3:4 C5/G3:4 F4/F3:6 R/C4:2 AS4/AS2:4 AS4/F3:4 G4/C3:6 R/G3:2 A4/F3:4 A4/C4:4 F4/F3:6 R/C4:2 G4/C3:4 G4/G3:4 G4/C3:4 A4/F3:4 AS4/AS2:4 D5/F3:4 C5/C3:6 R/G3:2 C5/F3:4 C5/C4:2 D5/F3:2 C5/C4:4 A4/F3:4 F4/F3:4 A4/C4:4 C5/F3:6 R/C4:2 D5/AS2:4 D5/F3:2 D5/AS2:2 C5/F3:4 A4/C4:4 G4/C3:4 C5/G3:4 F4/F3:10 R/R:4"
+    "s": "CS5:1 CS4:1 CS5:1 DS5:1 CS5:1 CS4:1 AS4:2 FS4:2 AS4:1 AS3:1 CS5:1 FS4:1 AS4:1 CS5:1 DS5:1 DS4:1 DS5:1 DS4:1 CS5:1 CS4:1 AS4:1 AS3:1 GS4:1 GS3:1 CS5:1 CS4:1 CS5:1 CS4:1 DS4:1 F4:1 CS5:1 CS4:1 CS5:1 DS5:1 CS5:1 CS4:1 AS4:1 AS4:1 FS4:1 AS3:1 AS4:2 CS5:1 FS4:1 AS4:1 CS5:1 DS5:2 DS5:1 DS5:1 CS5:1 CS5:1 AS4:2 GS4:1 CS4:1 CS5:1 CS4:1 FS4:3"
   },
   {
     "id": 9,
     "title": "Jolly Old St. Nicholas",
     "sk": "Veselý starý svätý Mikuláš",
-    "bpm": 138,
+    "tickMs": 275.47,
     "lightMode": 0,
-    "s": "A4/F3:4 A4/C4:4 A4/F3:4 A4/A3:4 G4/C3:4 G4/G3:4 G4/C3:6 R/G3:2 F4/D3:4 F4/A3:4 F4/D3:4 F4/F3:4 A4/C3:8 R/G3:8 AS4/G3:4 AS4/D4:4 AS4/G3:4 AS4/AS3:4 A4/F3:4 A4/C4:4 A4/F3:6 R/C4:2 G4/C3:4 F4/D3:4 G4/E3:4 A4/F3:4 G4/C3:8 R/G3:8 A4/F3:4 A4/C4:4 A4/F3:4 A4/A3:4 G4/C3:4 G4/G3:4 G4/C3:6 R/G3:2 F4/D3:4 F4/A3:4 F4/D3:4 F4/F3:4 A4/C3:8 R/G3:8 AS4/G3:4 AS4/D4:4 AS4/G3:4 AS4/AS3:4 A4/F3:4 A4/C4:4 A4/F3:6 R/C4:2 G4/C3:4 F4/D3:4 G4/E3:4 E4/C3:4 F4/F3:10 R/R:4"
+    "s": "AS4:1 AS4:1 AS4:1 AS4:1 GS4:1 GS4:1 GS4:2 FS4:1 FS4:1 FS4:1 FS4:1 AS4:1 FS4:1 CS4:1 AS3:1 DS4:1 DS4:1 DS4:1 DS4:1 CS4:1 FS4:1 FS4:2 GS4:1 FS4:1 GS4:1 AS4:1 FS4:5"
   },
   {
     "id": 10,
     "title": "Good King Wenceslas",
     "sk": "Dobrý kráľ Václav",
-    "bpm": 142,
+    "tickMs": 275.00,
     "lightMode": 1,
-    "s": "G4/G3:4 G4/D4:4 G4/B3:4 A4/D3:4 G4/G3:4 G4/D4:4 D4/D3:6 R/A3:2 E4/C3:4 D4/G3:4 E4/C3:4 FS4/D3:4 G4/G3:6 R/D4:2 G4/G3:6 R/D4:2 G4/G3:4 G4/D4:4 G4/B3:4 A4/D3:4 G4/G3:4 G4/D4:4 D4/D3:6 R/A3:2 E4/C3:4 D4/G3:4 E4/C3:4 FS4/D3:4 G4/G3:6 R/D4:2 G4/G3:6 R/D4:2 D5/G3:4 C5/E3:4 B4/D3:4 A4/D3:4 B4/G3:4 A4/D3:4 G4/B3:6 R/D4:2 E4/C3:4 D4/G3:4 E4/C3:4 FS4/D3:4 G4/G3:6 R/D4:2 G4/G3:6 R/D4:2 D4/G3:4 D4/B3:4 E4/C3:4 FS4/D3:4 G4/G3:4 G4/B3:4 A4/D3:6 R/A3:2 D5/G3:4 C5/E3:4 B4/D3:4 A4/D3:4 G4/G3:6 R/D4:2 C5/C3:6 R/G3:2 G4/G3:12 R/R:2"
+    "s": "FS4:1 FS4:1 FS4:1 GS4:1 FS4:1 FS4:1 CS4:2 DS4:1 CS4:1 DS4:1 F4:1 FS4:1 CS4:1 FS4:2 CS5:1 B4:1 AS4:1 GS4:1 AS4:1 GS4:1 FS4:2 DS4:1 CS4:1 DS4:1 F4:1 FS4:1 CS4:1 FS4:4"
   },
   {
     "id": 11,
     "title": "O Come, All Ye Faithful",
     "sk": "Príďte všetci verní (Adeste Fideles)",
-    "bpm": 118,
+    "tickMs": 275.09,
     "lightMode": 2,
-    "s": "G4/G3:4 G4/G3:6 R/D4:2 D4/B3:4 G4/G3:4 A4/D3:6 R/A3:2 D4/D3:6 R/A3:2 B4/G3:4 A4/F3:4 B4/G3:4 C5/C3:4 B4/G3:6 R/D4:2 A4/D3:4 G4/G3:4 G4/E3:6 R/B3:2 FS4/B3:4 E4/C3:4 FS4/D3:4 G4/E3:4 A4/F3:4 B4/G3:4 FS4/D3:6 R/A3:2 E4/A3:6 D4/D3:2 D4/D3:10 R/R:4 D5/G3:6 R/D4:2 C5/C3:4 B4/G3:4 C5/C3:6 R/G3:2 B4/G3:6 R/D4:2 A4/D3:4 B4/G3:4 G4/E3:4 A4/C3:4 FS4/D3:6 E4/D3:2 D4/D3:4 G4/G3:4 G4/G3:4 FS4/D3:4 G4/G3:4 A4/F3:4 G4/G3:6 R/D4:2 D4/B3:4 B4/G3:4 B4/G3:4 A4/D3:4 B4/G3:4 C5/C3:4 B4/G3:6 R/D4:2 A4/D3:4 B4/G3:4 C5/C3:4 B4/G3:4 A4/D3:4 G4/E3:4 FS4/D3:6 R/A3:2 G4/G3:4 C5/C3:4 B4/G3:6 R/D4:2 A4/D3:6 G4/G3:2 G4/G3:12 R/R:2"
+    "s": "GS4:2 GS4:2 GS3:2 DS4:2 GS4:1 GS3:1 AS4:4 DS4:4 C5:2 AS4:2 C5:1 GS3:1 CS5:1 AS3:1 C5:2 GS3:2 AS4:1 AS3:1 GS4:1 F4:1 GS4:2 C4:1 GS3:1 G4:1 DS4:1 F4:1 AS3:1 G4:2 GS4:1 GS3:1 AS4:1 AS3:1 C5:1 GS3:1 G4:2 DS4:1 AS3:1 F4:2 AS3:1 DS4:1 DS4:4"
   },
   {
     "id": 12,
     "title": "Joy to the World",
     "sk": "Radosť svetu (Narodil sa Kristus Pán)",
-    "bpm": 104,
+    "tickMs": 157.24,
     "lightMode": 0,
-    "s": "C5/C3:6 B4/G3:3 A4/A3:1 G4/E3:6 F4/F3:2 E4/C3:4 D4/G3:4 C4/C3:6 R/G3:2 G4/G3:4 A4/F3:6 A4/C4:2 B4/G3:6 B4/D4:2 C5/C3:8 R/G3:2 C5/C3:2 C5/E3:2 B4/G3:2 A4/A3:2 G4/E3:2 G4/E3:3 F4/F3:1 E4/C3:2 C5/C3:2 C5/E3:2 B4/G3:2 A4/A3:2 G4/E3:2 G4/E3:3 F4/F3:1 E4/C3:2 E4/C3:2 E4/G3:2 E4/C3:2 E4/G3:2 F4/F3:1 G4/G3:1 F4/F3:6 E4/C3:1 D4/G3:1 D4/G3:2 D4/B3:2 D4/G3:2 E4/C3:1 F4/F3:1 E4/C3:6 D4/G3:1 C4/C3:1 C5/C3:4 A4/F3:4 G4/E3:3 F4/F3:1 E4/C3:2 F4/F3:2 E4/C3:4 D4/G3:4 C4/C3:12 R/R:2"
+    "s": "CS5:4 C5:3 AS4:1 GS4:2 F4:2 CS4:2 FS4:2 F4:2 GS3:2 DS4:2 GS3:2 CS4:4 CS4:2 GS4:2 AS4:2 FS4:2 CS4:2 AS4:2 C5:2 DS4:2 C4:2 C5:2 CS5:2 GS4:2 F4:2 CS5:2 CS5:2 C5:2 AS4:2 GS4:2 GS4:3 FS4:1 F4:2 CS5:2 CS5:2 C5:2 AS4:2 GS4:2 GS4:3 FS4:1 F4:2 F4:2 F4:2 F4:2 F4:2 F4:1 FS4:1 GS4:2 CS4:2 CS4:2 FS4:1 F4:1 DS4:2 DS4:2 DS4:2 DS4:1 F4:1 FS4:2 GS3:2 GS3:2 F4:1 DS4:1 CS4:2 CS5:4 AS4:2 GS4:3 FS4:1 F4:2 FS4:2 F4:2 GS3:2 DS4:2 GS3:2 CS4:10"
   },
   {
     "id": 13,
     "title": "It Came Upon a Midnight Clear",
     "sk": "Prišlo to za polnočného ticha",
-    "bpm": 114,
+    "tickMs": 314.30,
     "lightMode": 3,
-    "s": "D4/G3:4 B4/G3:6 R/D4:2 A4/D3:4 G4/G3:4 E4/C3:4 D4/G3:6 R/D4:2 E4/C3:4 D4/G3:8 R/D4:4 D4/G3:4 G4/G3:4 A4/D3:4 B4/G3:4 B4/E3:4 C5/C3:4 D5/D3:4 A4/D3:12 R/R:4 D4/G3:4 B4/G3:6 R/D4:2 A4/D3:4 G4/G3:4 E4/C3:4 D4/G3:6 R/D4:2 E4/C3:4 D4/G3:8 R/D4:4 D4/G3:4 E4/C3:6 R/G3:2 C5/C3:4 B4/G3:4 A4/D3:4 FS4/D3:4 G4/G3:14 R/R:2"
+    "s": "GS4:2 F5:1 CS4:1 F4:1 A4:1 C5:2 DS5:1 CS4:1 CS5:1 F4:1 AS4:2 GS4:1 F4:1 CS4:1 GS3:1 AS4:2 GS4:1 F4:1 CS4:1 GS3:1 GS4:2 AS4:1 FS4:1 CS4:1 AS3:1 AS4:2 C5:1 GS4:1 AS4:1 FS4:1 GS4:1 GS3:1 CS5:3"
   },
   {
     "id": 14,
     "title": "Santa Claus Is Coming to Town",
     "sk": "Santa Claus prichádza do mesta",
-    "bpm": 146,
+    "tickMs": 275.12,
     "lightMode": 1,
-    "s": "G4/G3:2 E4/C3:2 F4/D3:2 G4/E3:4 G4/C3:4 G4/E3:2 A4/F3:2 B4/G3:4 C5/C3:4 C5/G3:4 R/R:2 E4/C3:2 F4/F3:2 G4/G3:2 A4/A3:4 A4/F3:4 A4/A3:2 G4/G3:2 F4/D3:4 F4/G3:6 R/D4:2 R/R:2 G4/C3:2 E4/C3:4 G4/E3:4 C4/C3:4 E4/E3:4 D4/G3:4 F4/B3:6 B3/G3:2 C4/C3:10 R/R:4 C5/F3:4 D5/G3:4 C5/F3:4 B4/E3:4 C5/F3:4 A4/D3:4 A4/F3:6 R/C4:2 C5/F3:4 D5/G3:4 C5/F3:4 B4/E3:4 C5/F3:4 A4/D3:6 R/A3:2 R/R:4 D5/G3:4 E5/A3:4 D5/G3:4 CS5/FS3:4 D5/G3:4 B4/E3:4 B4/G3:4 B4/D4:2 C5/A3:2 D5/B3:4 C5/A3:4 B4/G3:4 A4/F3:4 G4/G3:10 G4/G3:2 E4/C3:2 F4/D3:2 G4/E3:4 G4/C3:4 G4/E3:2 A4/F3:2 B4/G3:4 C5/C3:4 C5/G3:4 R/R:2 E4/C3:2 F4/F3:2 G4/G3:2 A4/A3:4 A4/F3:4 A4/A3:2 G4/G3:2 F4/D3:4 F4/G3:6 R/D4:2 G4/C3:2 E4/C3:4 G4/E3:4 C4/C3:4 E4/E3:4 D4/G3:4 F4/B3:4 B3/G3:2 C4/C3:12 R/R:4"
+    "s": "F4:1 FS4:1 GS4:2 GS4:1 F4:1 CS4:1 GS3:1 AS4:1 C5:1 CS5:2 CS5:1 AS4:1 FS4:1 CS4:1 F4:1 FS4:1 GS4:2 GS4:1 F4:1 CS4:1 GS3:1 AS4:1 GS4:1 FS4:2 FS4:1 AS3:1 CS4:1 FS4:1 F4:2 GS4:2 CS4:2 F4:2 DS4:2 FS4:4 C4:2 CS4:3"
   },
   {
     "id": 15,
     "title": "O Christmas Tree",
     "sk": "Ó, jedlička (O Tannenbaum)",
-    "bpm": 120,
+    "tickMs": 314.10,
     "lightMode": 2,
-    "s": "C4/F3:4 F4/F3:6 F4/C4:2 F4/A3:4 G4/C3:4 A4/F3:6 A4/C4:2 A4/F3:4 A4/C4:2 G4/E3:2 A4/D3:4 AS4/G3:4 E4/C3:4 G4/C3:4 F4/F3:6 R/C4:2 R/R:4 C4/F3:4 F4/F3:6 F4/C4:2 F4/A3:4 G4/C3:4 A4/F3:6 A4/C4:2 A4/F3:4 A4/C4:2 G4/E3:2 A4/D3:4 AS4/G3:4 E4/C3:4 G4/C3:4 F4/F3:6 R/C4:2 R/R:4 C5/C3:2 C5/G3:2 A4/F3:4 D5/AS2:6 C5/C3:2 C5/G3:4 AS4/G3:4 AS4/D4:6 AS4/G3:2 AS4/D4:2 G4/E3:2 C5/C3:4 AS4/G3:6 A4/F3:2 A4/C4:4 F4/F3:6 R/C4:2 R/R:4 C4/F3:4 F4/F3:6 F4/C4:2 F4/A3:4 G4/C3:4 A4/F3:6 A4/C4:2 A4/F3:4 A4/C4:2 G4/E3:2 A4/D3:4 AS4/G3:4 E4/C3:4 G4/C3:4 F4/F3:10 R/R:4"
+    "s": "CS4:2 FS4:1 FS4:1 FS4:1 CS4:1 AS3:1 GS4:1 AS4:1 AS4:1 AS4:1 FS4:1 CS4:1 AS4:1 GS4:1 AS4:1 B4:2 F4:2 GS4:2 FS4:3 CS5:1 CS5:1 AS4:1 DS5:1 AS4:1 FS4:1 CS5:1 CS5:1 B4:1 B4:1 GS4:1 F4:1 B4:1 B4:1 GS4:1 CS5:1 GS4:1 F4:1 B4:1 B4:1 AS4:1 AS4:2 CS4:2 FS4:1 FS4:1 FS4:1 CS4:1 AS3:1 GS4:1 AS4:1 AS4:1 AS4:1 FS4:1 CS4:1 AS4:1 GS4:1 AS4:1 B4:2 F4:2 GS4:2 FS4:4"
   },
   {
     "id": 16,
     "title": "Rudolph, the Red-Nosed Reindeer",
     "sk": "Sob Rudolf s červeným nosom",
-    "bpm": 150,
+    "tickMs": 236.10,
     "lightMode": 0,
-    "s": "G4/C3:2 A4/D3:4 G4/C3:2 E4/C3:4 C5/G3:4 A4/F3:4 G4/C3:8 R/G3:2 R/R:2 G4/C3:2 A4/D3:2 G4/C3:2 A4/D3:2 G4/E3:4 C5/C3:4 B4/G3:10 R/R:4 F4/G3:2 G4/B3:4 F4/G3:2 D4/B3:4 B4/D4:4 A4/F3:4 G4/G3:8 R/D4:2 R/R:2 G4/G3:2 A4/B3:2 G4/G3:2 A4/B3:2 G4/D4:4 A4/B3:4 E4/C3:10 R/R:4 A4/F3:4 A4/C4:4 C5/F3:4 A4/C4:4 G4/C3:4 E4/G3:4 G4/C3:6 R/G3:2 F4/D3:4 A4/F3:4 G4/E3:4 F4/D3:4 E4/C3:10 R/R:4 D4/G3:4 E4/B3:4 G4/D4:4 A4/F3:4 B4/G3:4 B4/D4:4 B4/G3:6 R/D4:2 C5/C3:4 C5/G3:4 B4/G3:4 A4/F3:4 G4/E3:4 F4/D3:4 D4/G3:6 R/D4:2 G4/C3:2 A4/D3:4 G4/C3:2 E4/C3:4 C5/G3:4 A4/F3:4 G4/C3:8 R/G3:2 R/R:2 G4/C3:2 A4/D3:2 G4/C3:2 A4/D3:2 G4/E3:4 D5/G3:4 C5/C3:12 R/R:2"
+    "s": "GS4:2 AS4:1 GS4:1 F4:2 CS5:2 AS4:2 GS4:1 GS3:1 AS3:1 C4:1 CS4:1 DS4:1 GS4:1 AS4:1 GS4:1 AS4:1 GS4:2 CS5:2 C5:1 GS3:1 C4:1 DS4:1 FS4:1 GS4:1 GS3:1 FS4:2 GS4:1 FS4:1 DS4:2 C5:2 AS4:2 GS4:1 GS3:1 AS3:1 C4:1 CS4:1 DS4:1 GS4:1 AS4:1 GS4:1 AS4:1 GS4:2 DS5:2 CS5:4"
   },
   {
     "id": 17,
     "title": "Greensleeves",
     "sk": "Zelené rukávy (What Child Is This)",
-    "bpm": 120,
+    "tickMs": 314.18,
     "lightMode": 3,
-    "s": "E4/A3:4 G4/A3:6 R/E4:2 A4/C4:4 B4/G3:6 C5/D4:2 B4/G3:4 A4/F3:6 R/C4:2 FS4/D3:4 D4/D3:6 E4/A3:2 FS4/D3:4 G4/E3:6 R/B3:2 E4/A3:4 E4/A3:6 DS4/B3:2 E4/A3:4 FS4/B3:6 R/FS4:2 DS4/B3:4 B3/B3:6 R/FS4:2 E4/A3:4 G4/A3:6 R/E4:2 A4/C4:4 B4/G3:6 C5/D4:2 B4/G3:4 A4/F3:6 R/C4:2 FS4/D3:4 D4/D3:6 E4/A3:2 FS4/D3:4 G4/E3:6 FS4/D3:2 E4/C3:4 DS4/B3:6 CS4/B3:2 DS4/B3:4 E4/E3:10 E4/B3:6 R/R:4 D5/G3:10 R/D4:2 D5/G3:6 C5/D4:2 B4/G3:4 A4/D3:6 R/A3:2 FS4/D3:4 D4/D3:6 E4/A3:2 FS4/D3:4 G4/E3:6 R/B3:2 E4/A3:4 E4/A3:6 DS4/B3:2 E4/A3:4 FS4/B3:6 R/FS4:2 DS4/B3:4 B3/B3:10 R/R:2 D5/G3:10 R/D4:2 D5/G3:6 C5/D4:2 B4/G3:4 A4/D3:6 R/A3:2 FS4/D3:4 D4/D3:6 E4/A3:2 FS4/D3:4 G4/E3:6 FS4/D3:2 E4/C3:4 DS4/B3:6 CS4/B3:2 DS4/B3:4 E4/E3:12 R/R:2"
+    "s": "AS4:2 CS5:1 AS3:1 CS4:1 F4:1 DS5:2 F5:1 DS4:1 G4:1 G5:1 F5:2 DS5:1 GS3:1 C4:1 DS4:1 C5:2 GS4:1 GS3:1 C4:1 AS4:1 C5:2 CS5:1 AS3:1 CS4:1 F4:1 A4:2 AS4:1 AS3:1 CS4:1 A4:1 AS4:2 C5:1 A3:1 C4:1 C5:1 A4:2 F4:1 AS3:1 CS4:1 F4:1 AS4:2 CS5:1 AS3:1 CS4:1 F4:1 DS5:2 F5:1 DS4:1 G4:1 G5:1 F5:2 DS5:1 GS3:1 C4:1 DS4:1 C5:2 GS4:1 GS3:1 C4:1 AS4:1 C5:2 CS5:1 AS3:1 CS4:1 C5:1 AS4:2 A4:1 A3:1 C4:1 G4:1 A4:2 AS4:4"
   },
   {
     "id": 18,
     "title": "I Saw Three Ships",
     "sk": "Videl som tri lode plávať",
-    "bpm": 124,
+    "tickMs": 313.85,
     "lightMode": 0,
-    "s": "D4/G3:2 G4/G3:4 G4/B3:2 A4/D4:4 B4/G3:2 D5/G3:4 B4/D4:2 A4/D3:4 C5/C3:2 B4/G3:4 G4/B3:2 G4/G3:4 B4/B3:2 A4/D3:4 FS4/A3:2 D4/D3:4 D4/G3:2 G4/G3:4 G4/B3:2 A4/D4:4 B4/G3:2 D5/G3:4 B4/D4:2 A4/D3:4 C5/C3:2 B4/G3:4 G4/B3:2 G4/G3:4 B4/B3:2 A4/D3:4 FS4/A3:2 G4/G3:8 R/R:4"
+    "s": "GS4:1 CS5:1 GS4:1 CS5:1 DS5:1 DS4:1 F5:1 GS5:1 GS4:1 F5:1 DS5:1 DS4:1 FS5:1 F5:1 GS4:1 CS5:1 CS5:1 DS4:1 F5:1 DS5:1 DS4:1 C5:1 GS4:1 DS4:1 GS4:1 CS5:1 GS4:1 CS5:1 DS5:1 DS4:1 F5:1 GS5:1 GS4:1 F5:1 DS5:1 DS4:1 FS5:1 F5:1 GS4:1 CS5:1 CS5:1 DS5:1 F5:1 DS5:3 CS5:4"
   },
   {
     "id": 19,
     "title": "O Little Town of Bethlehem",
     "sk": "Ó, malé mestečko Betlehem",
-    "bpm": 114,
+    "tickMs": 314.34,
     "lightMode": 3,
-    "s": "A4/F3:4 A4/F3:4 A4/C4:4 GS4/E3:4 A4/F3:4 C5/C3:4 AS4/G3:4 D4/AS2:4 G4/C3:4 F4/F3:4 E4/C3:2 F4/D3:2 G4/C3:4 C4/G3:4 A4/F3:8 R/C4:4 A4/F3:4 A4/F3:4 A4/C4:4 D5/D3:4 C5/C3:4 C5/C3:4 AS4/G3:4 D4/AS2:4 G4/C3:4 F4/F3:4 E4/C3:2 F4/D3:2 A4/C3:4 G4/G3:4 F4/F3:8 R/C4:4 A4/F3:4 A4/D3:4 A4/F3:4 G4/E3:4 FS4/D3:4 G4/G3:6 R/D4:2 G4/G3:4 G4/B3:4 A4/C3:4 AS4/G3:4 C5/E3:4 D5/F3:4 A4/C3:8 R/G3:4 A4/F3:4 A4/F3:4 A4/C4:4 GS4/E3:4 A4/F3:4 D5/AS2:4 C5/C3:4 D4/AS2:4 AS4/G3:4 A4/F3:4 F4/D3:4 A4/C3:4 G4/G3:4 F4/F3:12 R/R:2"
+    "s": "C5:2 C5:1 GS3:1 C5:2 B4:2 C5:1 GS3:1 DS5:1 G4:1 CS5:1 GS3:1 F4:1 AS3:1 AS4:1 AS3:1 GS4:1 GS3:1 G4:1 GS4:1 AS4:2 DS4:2 C5:1 GS4:1 FS4:1 DS4:1 C4:1 GS3:1 C5:1 DS4:1 C5:1 GS3:1 C5:1 GS3:1 F5:1 F4:1 DS5:2 DS5:1 AS3:1 CS5:2 F4:2 AS4:2 GS4:1 GS3:1 G4:1 GS4:1 C5:1 C4:1 AS4:1 AS3:1 GS4:4"
   },
   {
     "id": 20,
     "title": "God Rest Ye Merry Gentlemen",
     "sk": "Nech vám Boh dá pokoja, dobrí ľudia",
-    "bpm": 140,
+    "tickMs": 274.81,
     "lightMode": 2,
-    "s": "E4/E3:4 E4/E3:4 B4/G3:4 B4/E3:4 A4/A3:4 G4/E3:4 FS4/B3:4 E4/E3:4 D4/D3:4 E4/C3:4 FS4/B3:4 G4/E3:4 A4/A3:4 B4/B3:8 R/FS4:4 E4/E3:4 E4/E3:4 B4/G3:4 B4/E3:4 A4/A3:4 G4/E3:4 FS4/B3:4 E4/E3:4 D4/D3:4 E4/C3:4 FS4/B3:4 G4/E3:4 A4/A3:4 B4/B3:8 R/FS4:4 B4/B3:4 C5/C3:4 A4/A3:4 B4/G3:4 C5/C3:4 D5/D3:4 E5/E3:4 B4/B3:4 A4/A3:4 G4/E3:4 E4/C3:4 FS4/B3:4 G4/E3:4 A4/A3:6 R/E4:2 G4/E3:4 A4/A3:4 B4/B3:6 R/FS4:2 C5/C3:4 B4/B3:4 B4/E3:4 A4/A3:4 G4/E3:4 FS4/B3:4 E4/E3:6 R/B3:2 G4/E3:2 FS4/B3:2 E4/E3:4 A4/A3:6 R/E4:2 G4/E3:4 A4/A3:4 B4/B3:4 C5/C3:4 D5/D3:4 E5/E3:4 B4/B3:4 A4/A3:4 G4/E3:4 FS4/B3:4 E4/E3:12 R/R:2"
+    "s": "F4:2 F4:2 C5:1 C4:1 C6:1 C4:1 AS4:2 GS4:2 G4:2 F4:1 C4:1 DS4:1 C4:1 F4:1 CS4:1 G4:2 GS4:2 AS4:1 AS3:1 C5:6 C5:2 CS5:2 AS4:1 AS3:1 C5:1 C4:1 CS5:1 CS4:1 DS5:1 DS4:1 F5:1 F4:1 C5:1 C4:1 AS4:1 AS3:1 GS4:2 F4:2 G4:2 GS4:2 AS4:4 GS4:2 AS4:2 C5:1 GS4:1 DS4:1 C4:1 CS5:1 F4:1 C5:1 DS4:1 C5:1 DS4:1 AS4:1 CS4:1 GS4:1 C4:1 G4:1 C4:1 F4:6"
   },
   {
     "id": 21,
     "title": "Hark! The Herald Angels Sing",
     "sk": "Počuj, anjeli spievajú",
-    "bpm": 134,
+    "tickMs": 235.49,
     "lightMode": 0,
-    "s": "C4/F3:4 F4/F3:4 F4/A3:6 E4/C3:2 F4/F3:4 A4/C4:4 A4/F3:4 G4/C3:4 C5/C3:4 C5/G3:4 C5/F3:6 AS4/G3:2 A4/F3:4 G4/C3:4 A4/F3:6 R/C4:2 C4/F3:4 F4/F3:4 F4/A3:6 E4/C3:2 F4/F3:4 A4/C4:4 A4/F3:4 G4/C3:4 C5/C3:4 G4/E3:4 G4/D3:6 E4/A3:2 E4/A3:4 D4/D3:4 C4/C3:6 R/G3:2 C5/C3:4 C5/G3:4 C5/C3:4 F4/F3:4 AS4/G3:4 A4/F3:4 A4/C4:4 G4/C3:4 C5/C3:4 C5/G3:4 C5/C3:4 F4/F3:4 AS4/G3:4 A4/F3:4 A4/C4:4 G4/C3:4 D5/AS2:4 D5/F3:4 D5/AS2:4 C5/F3:4 AS4/G3:4 A4/F3:4 AS4/G3:6 R/D4:2 G4/C3:4 A4/F3:2 AS4/G3:2 C5/F3:6 F4/F3:2 F4/C3:4 G4/G3:4 A4/F3:6 R/C4:2 D5/AS2:6 D5/F3:2 D5/AS2:4 C5/F3:4 AS4/G3:4 A4/F3:4 AS4/G3:6 R/D4:2 G4/C3:4 A4/F3:2 AS4/G3:2 C5/F3:6 F4/F3:2 F4/C3:4 G4/G3:4 F4/F3:10 R/R:4"
+    "s": "CS4:2 FS4:2 FS4:1 CS4:1 AS3:1 F4:1 FS4:2 AS4:2 AS4:2 GS4:2 CS5:1 FS4:1 CS5:1 FS4:1 CS5:1 FS4:1 CS4:1 B4:1 AS4:2 GS4:2 AS4:1 FS4:1 CS4:1 AS3:1 CS4:2 FS4:2 FS4:1 CS4:1 AS3:1 F4:1 FS4:2 AS4:2 AS4:2 GS4:2 CS5:1 CS4:1 GS4:1 GS3:1 GS4:1 GS3:1 CS4:1 F4:1 F4:2 DS4:2 CS4:5"
   },
   {
     "id": 22,
     "title": "Deck the Halls",
     "sk": "Ozdobte si siene (Fa la la)",
-    "bpm": 152,
+    "tickMs": 314.41,
     "lightMode": 1,
-    "s": "C5/F3:6 AS4/G3:2 A4/F3:4 G4/C3:4 F4/F3:4 G4/C3:4 A4/F3:4 F4/F3:4 G4/C3:2 A4/F3:2 AS4/G3:2 G4/C3:2 A4/F3:6 G4/C3:2 F4/D3:4 E4/C3:4 F4/F3:6 R/C4:2 C5/F3:6 AS4/G3:2 A4/F3:4 G4/C3:4 F4/F3:4 G4/C3:4 A4/F3:4 F4/F3:4 G4/C3:2 A4/F3:2 AS4/G3:2 G4/C3:2 A4/F3:6 G4/C3:2 F4/D3:4 E4/C3:4 F4/F3:6 R/C4:2 G4/C3:6 A4/F3:2 AS4/G3:4 G4/C3:4 A4/F3:6 AS4/G3:2 C5/C3:4 G4/G3:4 A4/F3:2 B4/G3:2 C5/C3:4 D5/F3:2 E5/G3:2 F5/F3:4 E5/C3:4 D5/G3:4 C5/C3:6 R/G3:2 C5/F3:6 AS4/G3:2 A4/F3:4 G4/C3:4 F4/F3:4 G4/C3:4 A4/F3:4 F4/F3:4 D5/AS2:2 D5/F3:2 D5/AS2:2 D5/F3:2 C5/F3:6 AS4/G3:2 A4/C3:4 G4/G3:4 F4/F3:10 R/R:4"
+    "s": "DS5:2 GS3:1 CS5:1 C5:1 GS4:1 AS4:1 DS4:1 GS4:1 GS3:1 AS4:1 AS3:1 C5:1 C4:1 GS4:1 GS3:1 AS4:1 C5:1 CS5:1 AS4:1 C5:1 GS4:1 DS4:1 AS4:1 GS4:2 G4:2 GS4:1 DS4:1 F4:1 G4:1 DS5:2 GS3:1 CS5:1 C5:1 GS4:1 AS4:1 DS4:1 GS4:1 GS3:1 AS4:1 AS3:1 C5:1 C4:1 GS4:1 GS3:1 F5:1 F5:1 F5:1 F5:1 DS5:1 AS4:1 G4:1 CS5:1 C5:1 C4:1 AS4:1 AS3:1 GS4:3"
   },
   {
     "id": 23,
     "title": "The Snow Lay on the Ground",
     "sk": "Sneh ležal na zemi (Venite Adoremus)",
-    "bpm": 134,
+    "tickMs": 314.46,
     "lightMode": 3,
-    "s": "C4/F3:4 F4/F3:4 G4/C3:4 A4/F3:4 AS4/G3:4 G4/C3:4 A4/F3:6 R/C4:2 F4/F3:4 G4/C3:6 R/G3:2 E4/C3:4 F4/F3:8 R/C4:8 C4/F3:4 F4/F3:4 G4/C3:4 A4/F3:4 AS4/G3:4 G4/C3:4 A4/F3:6 R/C4:2 F4/F3:4 G4/C3:6 R/G3:2 E4/C3:4 F4/F3:8 R/C4:8 C5/C3:6 R/G3:2 A4/F3:4 D5/AS2:6 R/F3:2 AS4/G3:4 C5/F3:6 R/C4:2 A4/F3:4 G4/C3:8 R/G3:4 C5/C3:6 R/G3:2 A4/F3:4 D5/AS2:6 R/F3:2 AS4/G3:4 C5/F3:6 R/C4:2 A4/F3:4 G4/C3:8 R/G3:4 C4/F3:4 F4/F3:4 G4/C3:4 A4/F3:4 AS4/G3:4 G4/C3:4 A4/F3:6 R/C4:2 F4/F3:4 G4/C3:6 R/G3:2 E4/C3:4 F4/F3:12 R/R:2"
+    "s": "DS4:1 C5:2 AS4:1 GS4:2 G4:1 GS4:2 C4:1 DS4:2 GS3:1 CS5:2 DS4:1 C5:2 DS4:1 AS4:1 DS4:1 G4:1 AS4:1 DS5:1 AS4:1 GS4:2 G4:1 F4:2 G4:1 DS4:2 AS4:1 CS5:1 AS4:1 G4:1 C5:2 DS4:1 AS4:2 DS4:1 GS4:4"
   },
   {
     "id": 24,
     "title": "Bring a Torch, Jeanette, Isabella",
     "sk": "Prineste fakľu, Jeanette, Isabella",
-    "bpm": 148,
+    "tickMs": 275.21,
     "lightMode": 0,
-    "s": "C5/F3:4 A4/F3:6 R/C4:2 A4/F3:4 F4/F3:4 G4/C3:4 A4/F3:4 G4/C3:4 F4/F3:4 E4/C3:4 F4/F3:6 R/C4:2 C5/C3:4 A4/F3:6 R/C4:2 A4/F3:4 F4/F3:4 G4/C3:4 A4/F3:4 G4/C3:4 F4/F3:4 E4/C3:4 F4/F3:6 R/C4:2 R/R:4 C5/C3:4 C5/G3:4 AS4/G3:4 A4/F3:6 R/C4:2 A4/F3:4 G4/C3:4 F4/D3:4 G4/C3:4 A4/F3:6 R/C4:2 C5/C3:4 C5/C3:4 C5/G3:4 AS4/G3:4 A4/F3:6 R/C4:2 A4/F3:4 G4/C3:4 F4/D3:4 E4/C3:4 F4/F3:10 R/R:4"
+    "s": "DS5:2 GS4:1 GS4:1 G4:1 GS4:1 AS4:1 C5:1 CS5:1 C5:2 AS4:1 DS5:2 GS4:1 GS4:1 G4:1 GS4:1 AS4:1 C5:1 AS4:1 GS4:3 DS5:2 DS5:1 DS5:1 CS5:1 C5:1 C5:1 AS4:1 GS4:1 GS4:2 G4:1 F4:1 G4:1 GS4:1 DS4:2 DS4:1 CS5:2 CS5:1 C5:2 AS4:1 GS4:3"
   },
   {
     "id": 25,
     "title": "The First Noel",
     "sk": "Prvé Vianoce (The First Noel)",
-    "bpm": 120,
+    "tickMs": 314.40,
     "lightMode": 2,
-    "s": "FS4/D3:2 E4/A3:2 D4/D3:6 E4/A3:2 FS4/D3:2 G4/G3:2 A4/D3:6 R/A3:2 B4/G3:2 CS5/A3:2 D5/D3:4 CS5/A3:4 B4/G3:4 A4/D3:6 R/A3:2 B4/G3:2 CS5/A3:2 D5/D3:4 CS5/A3:4 B4/G3:4 A4/D3:4 B4/G3:4 CS5/A3:4 D5/D3:4 A4/D3:4 G4/G3:4 FS4/D3:6 R/A3:2 FS4/D3:2 E4/A3:2 D4/D3:6 E4/A3:2 FS4/D3:2 G4/G3:2 A4/D3:6 R/A3:2 B4/G3:2 CS5/A3:2 D5/D3:4 CS5/A3:4 B4/G3:4 A4/D3:6 R/A3:2 B4/G3:2 CS5/A3:2 D5/D3:4 CS5/A3:4 B4/G3:4 A4/D3:4 B4/G3:4 CS5/A3:4 D5/D3:4 A4/D3:4 G4/G3:4 FS4/D3:6 R/A3:2 FS4/D3:2 E4/A3:2 D4/D3:6 E4/A3:2 FS4/D3:2 G4/G3:2 A4/D3:6 R/A3:2 D5/D3:2 CS5/A3:2 B4/G3:6 R/D4:2 B4/G3:4 A4/D3:8 R/A3:4 D5/D3:4 CS5/A3:4 B4/G3:4 A4/D3:4 B4/G3:4 CS5/A3:4 D5/D3:4 A4/D3:4 G4/G3:4 FS4/D3:12 R/R:2"
+    "s": "F4:1 DS4:1 CS4:2 GS3:1 DS4:1 F4:1 FS4:1 GS4:1 F4:1 CS4:1 GS3:1 AS4:1 C5:1 CS5:1 CS4:1 C5:1 C4:1 AS4:1 AS3:1 GS4:1 F4:1 CS4:1 GS3:1 AS4:1 C5:1 CS5:1 CS4:1 C5:1 C4:1 AS4:1 AS3:1 GS4:1 GS3:1 AS4:1 AS3:1 C5:1 C4:1 CS5:1 CS4:1 GS4:2 FS4:2 F4:3"
   }
 ];
 
       const CAROLS = RAW_CAROLS.map((c) => ({
-        id: c.id, title: c.title, bpm: c.bpm, lightMode: c.lightMode, seq: decodeSeq(c.s)
+        id: c.id, title: c.title, tickMs: c.tickMs, lightMode: c.lightMode, seq: decodeSeq(c.s)
       }));
 
       /* ==========================================================================
-         3. 4-BIT DUAL-TONE PIEZO SYNTHESIZER (iOS SAFARI SYNC UNLOCK)
+         3. AUTHENTIC M668 2-VOICE OVERLAPPING CHIME SQUARE-WAVE SYNTHESIZER
+            Each note triggers on alternating channels while the previous note
+            decays exponentially (tau = 0.39s), matching the real M668 silicon!
          ========================================================================== */
       const WORKLET_SOURCE = `
         class M668SynthesizerProcessor extends AudioWorkletProcessor {
           constructor() {
             super();
-            this.freq1 = 0; this.freq2 = 0;
-            this.phase1 = 0; this.phase2 = 0;
-            this.env1 = 0; this.env2 = 0;
-            this.decay1 = 0.9999; this.decay2 = 0.9999;
-            this.active = false;
+            this.v = [
+              { freq: 0, phase: 0, env: 0, atk: 0 },
+              { freq: 0, phase: 0, env: 0, atk: 0 }
+            ];
+            this.activeIdx = 0;
+            this.decay = Math.exp(-1 / (sampleRate * 0.39));
+            this.atkStep = 1 / Math.max(1, sampleRate * 0.0012);
             this.port.onmessage = (e) => {
               const msg = e.data;
-              if (msg.type === 'note') {
-                this.freq1 = msg.freq1; this.freq2 = msg.freq2; this.active = true;
-                if (msg.freq1 > 0) {
-                  this.env1 = 1.0;
-                  this.decay1 = Math.exp(-1 / (sampleRate * Math.max(0.06, Math.min(0.45, msg.duration * 0.72))));
-                } else this.env1 = 0;
-                if (msg.freq2 > 0) {
-                  this.env2 = 1.0;
-                  this.decay2 = Math.exp(-1 / (sampleRate * Math.max(0.05, Math.min(0.38, msg.duration * 0.62))));
-                } else this.env2 = 0;
+              if (msg.type === 'note' && msg.freq > 0) {
+                const cur = this.v[this.activeIdx];
+                const samePitch = cur.freq > 0 && Math.abs(cur.freq - msg.freq) < 0.5;
+                if (!samePitch) this.activeIdx = 1 - this.activeIdx;
+                const ch = this.v[this.activeIdx];
+                ch.freq = msg.freq;
+                ch.phase = 0;
+                ch.env = 1.0;
+                ch.atk = 0.0;
               } else if (msg.type === 'stop') {
-                this.active = false; this.freq1 = 0; this.freq2 = 0; this.env1 = 0; this.env2 = 0;
+                this.v[0].env = 0; this.v[0].freq = 0;
+                this.v[1].env = 0; this.v[1].freq = 0;
               }
             };
           }
           process(inputs, outputs) {
             const output = outputs[0];
             if (!output || !output[0]) return true;
-            const ch = output[0];
-            if (!this.active) { ch.fill(0); return true; }
-            const inc1 = this.freq1 > 0 ? (this.freq1 / sampleRate) : 0;
-            const inc2 = this.freq2 > 0 ? (this.freq2 / sampleRate) : 0;
-            for (let i = 0; i < ch.length; i++) {
-              let v1 = 0, v2 = 0;
-              if (inc1 > 0 && this.env1 > 0.002) {
-                this.phase1 += inc1; if (this.phase1 >= 1.0) this.phase1 -= 1.0;
-                v1 = (this.phase1 < 0.5 ? 1.0 : -1.0) * this.env1 * 0.62;
-                this.env1 *= this.decay1;
+            const out = output[0];
+            const v0 = this.v[0], v1 = this.v[1];
+            const dec = this.decay, atkStep = this.atkStep;
+            const inc0 = v0.freq > 0 ? v0.freq / sampleRate : 0;
+            const inc1 = v1.freq > 0 ? v1.freq / sampleRate : 0;
+            for (let i = 0; i < out.length; i++) {
+              let sum = 0;
+              if (inc0 > 0 && v0.env > 0.0008) {
+                v0.phase += inc0; if (v0.phase >= 1.0) v0.phase -= 1.0;
+                if (v0.atk < 1.0) v0.atk = Math.min(1.0, v0.atk + atkStep);
+                sum += (v0.phase < 0.5 ? 1.0 : -1.0) * v0.env * v0.atk;
+                v0.env *= dec;
               }
-              if (inc2 > 0 && this.env2 > 0.002) {
-                this.phase2 += inc2; if (this.phase2 >= 1.0) this.phase2 -= 1.0;
-                v2 = (this.phase2 < 0.25 ? 1.0 : -1.0) * this.env2 * 0.38;
-                this.env2 *= this.decay2;
+              if (inc1 > 0 && v1.env > 0.0008) {
+                v1.phase += inc1; if (v1.phase >= 1.0) v1.phase -= 1.0;
+                if (v1.atk < 1.0) v1.atk = Math.min(1.0, v1.atk + atkStep);
+                sum += (v1.phase < 0.5 ? 1.0 : -1.0) * v1.env * v1.atk;
+                v1.env *= dec;
               }
-              const mixed = (v1 + v2) * (1.0 - 0.14 * Math.abs(v1 * v2));
-              ch[i] = Math.tanh((Math.round(mixed * 15.0) / 15.0) * 1.25) * 0.85;
+              out[i] = sum * 0.45;
             }
             return true;
           }
@@ -721,7 +728,13 @@
           this.initPromise = null;
           this.iosUnlocked = false;
           this.iosAudioEl = null;
-          this.fb = { freq1: 0, freq2: 0, phase1: 0, phase2: 0, env1: 0, env2: 0, decay1: 0.9999, decay2: 0.9999, active: false };
+          this.fb = {
+            v: [
+              { freq: 0, phase: 0, env: 0, atk: 0 },
+              { freq: 0, phase: 0, env: 0, atk: 0 }
+            ],
+            activeIdx: 0
+          };
         }
         /* Synchronous unlock inside iOS Safari touch/click gesture before any await.
            Sets audioSession to 'playback' (iOS 16.4+) + plays silent HTML5 <audio> fallback
@@ -764,13 +777,13 @@
             this.unlockSync();
             if (!this.ctx) return;
             const hpf = this.ctx.createBiquadFilter();
-            hpf.type = 'highpass'; hpf.frequency.value = 340; hpf.Q.value = 0.85;
+            hpf.type = 'highpass'; hpf.frequency.value = 180; hpf.Q.value = 0.7;
             const boxRes = this.ctx.createBiquadFilter();
-            boxRes.type = 'peaking'; boxRes.frequency.value = 1250; boxRes.Q.value = 1.6; boxRes.gain.value = 3.2;
+            boxRes.type = 'peaking'; boxRes.frequency.value = 1600; boxRes.Q.value = 1.2; boxRes.gain.value = 1.6;
             const piezoRes = this.ctx.createBiquadFilter();
-            piezoRes.type = 'peaking'; piezoRes.frequency.value = 2750; piezoRes.Q.value = 2.4; piezoRes.gain.value = 5.4;
+            piezoRes.type = 'peaking'; piezoRes.frequency.value = 3100; piezoRes.Q.value = 1.8; piezoRes.gain.value = 2.2;
             const lpf = this.ctx.createBiquadFilter();
-            lpf.type = 'lowpass'; lpf.frequency.value = 7400; lpf.Q.value = 0.7;
+            lpf.type = 'lowpass'; lpf.frequency.value = 6400; lpf.Q.value = 0.7;
             this.master = this.ctx.createGain();
             this.master.gain.value = this.effectiveGain();
 
@@ -790,26 +803,28 @@
             if (!workletReady) {
               const sp = this.ctx.createScriptProcessor(512, 0, 1);
               const sr = this.ctx.sampleRate;
+              const dec = Math.exp(-1 / (sr * 0.39));
+              const atkStep = 1 / Math.max(1, sr * 0.0012);
               sp.onaudioprocess = (e) => {
                 const out = e.outputBuffer.getChannelData(0);
-                const st = this.fb;
-                if (!st.active) { out.fill(0); return; }
-                const inc1 = st.freq1 > 0 ? (st.freq1 / sr) : 0;
-                const inc2 = st.freq2 > 0 ? (st.freq2 / sr) : 0;
+                const v0 = this.fb.v[0], v1 = this.fb.v[1];
+                const inc0 = v0.freq > 0 ? v0.freq / sr : 0;
+                const inc1 = v1.freq > 0 ? v1.freq / sr : 0;
                 for (let i = 0; i < out.length; i++) {
-                  let v1 = 0, v2 = 0;
-                  if (inc1 > 0 && st.env1 > 0.002) {
-                    st.phase1 += inc1; if (st.phase1 >= 1.0) st.phase1 -= 1.0;
-                    v1 = (st.phase1 < 0.5 ? 1.0 : -1.0) * st.env1 * 0.62;
-                    st.env1 *= st.decay1;
+                  let sum = 0;
+                  if (inc0 > 0 && v0.env > 0.0008) {
+                    v0.phase += inc0; if (v0.phase >= 1.0) v0.phase -= 1.0;
+                    if (v0.atk < 1.0) v0.atk = Math.min(1.0, v0.atk + atkStep);
+                    sum += (v0.phase < 0.5 ? 1.0 : -1.0) * v0.env * v0.atk;
+                    v0.env *= dec;
                   }
-                  if (inc2 > 0 && st.env2 > 0.002) {
-                    st.phase2 += inc2; if (st.phase2 >= 1.0) st.phase2 -= 1.0;
-                    v2 = (st.phase2 < 0.25 ? 1.0 : -1.0) * st.env2 * 0.38;
-                    st.env2 *= st.decay2;
+                  if (inc1 > 0 && v1.env > 0.0008) {
+                    v1.phase += inc1; if (v1.phase >= 1.0) v1.phase -= 1.0;
+                    if (v1.atk < 1.0) v1.atk = Math.min(1.0, v1.atk + atkStep);
+                    sum += (v1.phase < 0.5 ? 1.0 : -1.0) * v1.env * v1.atk;
+                    v1.env *= dec;
                   }
-                  const mixed = (v1 + v2) * (1.0 - 0.14 * Math.abs(v1 * v2));
-                  out[i] = Math.tanh((Math.round(mixed * 15.0) / 15.0) * 1.25) * 0.85;
+                  out[i] = sum * 0.45;
                 }
               };
               this.node = sp;
@@ -828,26 +843,30 @@
         }
         setVolume(v01) { this.volume = Math.max(0, Math.min(1, v01)); this.applyGain(); }
         setMusicEnabled(enabled) { this.musicEnabled = Boolean(enabled); this.applyGain(); }
-        async triggerStep(freq1, freq2, durationSec) {
-          if (!this.musicEnabled) return;
+        async triggerNote(freq) {
+          if (!this.musicEnabled || freq <= 0) return;
           if (!this.ready) await this.init();
           if (!this.ctx) return;
           if (this.ctx.state === 'suspended') await this.ctx.resume();
           if (this.node && this.node.port) {
-            this.node.port.postMessage({ type: 'note', freq1, freq2, duration: durationSec });
+            this.node.port.postMessage({ type: 'note', freq });
           } else {
-            const sr = this.ctx.sampleRate; const st = this.fb;
-            st.freq1 = freq1; st.freq2 = freq2; st.active = true;
-            st.env1 = freq1 > 0 ? 1.0 : 0;
-            st.decay1 = Math.exp(-1 / (sr * Math.max(0.06, Math.min(0.45, durationSec * 0.72))));
-            st.env2 = freq2 > 0 ? 1.0 : 0;
-            st.decay2 = Math.exp(-1 / (sr * Math.max(0.05, Math.min(0.38, durationSec * 0.62))));
+            const st = this.fb;
+            const cur = st.v[st.activeIdx];
+            const samePitch = cur.freq > 0 && Math.abs(cur.freq - freq) < 0.5;
+            if (!samePitch) st.activeIdx = 1 - st.activeIdx;
+            const ch = st.v[st.activeIdx];
+            ch.freq = freq;
+            ch.phase = 0;
+            ch.env = 1.0;
+            ch.atk = 0.0;
           }
         }
         stop() {
           if (!this.ready) return;
           if (this.node && this.node.port) this.node.port.postMessage({ type: 'stop' });
-          this.fb.active = false; this.fb.env1 = 0; this.fb.env2 = 0;
+          this.fb.v[0].env = 0; this.fb.v[0].freq = 0;
+          this.fb.v[1].env = 0; this.fb.v[1].freq = 0;
         }
       }
 
@@ -957,7 +976,7 @@
           currentStep = 0;
           beatCounter = 0;
           sixteenthCounter = 0;
-          currentClockHz = NOMINAL_CLOCK_HZ;
+          currentDriftRatio = 1.0;
         }
       }
 
@@ -1045,7 +1064,6 @@
         }
         const carol = CAROLS[currentTrack];
         if (currentStep >= carol.seq.length) {
-          audioEngine.stop();
           if (lightsMode === 2) channelTarget.fill(0);
           stepTimeout = setTimeout(() => {
             if (needsSequencer() && sessionId === playSessionId) {
@@ -1056,32 +1074,25 @@
               refreshUI();
               tickSequencer(sessionId);
             }
-          }, 950);
+          }, 900);
           return;
         }
 
-        driftPhase += 0.09;
-        currentClockHz = NOMINAL_CLOCK_HZ * (1 + Math.sin(driftPhase) * 0.0028);
-        const clockScale = NOMINAL_CLOCK_HZ / currentClockHz;
-        const [n1, n2, len16] = carol.seq[currentStep];
-        const q1 = quantizeToChipClock(n1);
-        const q2 = quantizeToChipClock(n2);
-        const durationSec = len16 * (((60 / carol.bpm) / 4) * clockScale);
+        driftPhase += 0.08;
+        currentDriftRatio = 1 + Math.sin(driftPhase) * 0.0018;
+        const [note, ticks] = carol.seq[currentStep];
+        const freq = getChipFreq(note);
+        const durationMs = (ticks * carol.tickMs) / currentDriftRatio;
 
-        if (musicOn) {
-          await audioEngine.triggerStep(q1.freq, q2.freq, durationSec);
+        if (musicOn && freq > 0) {
+          await audioEngine.triggerNote(freq);
           if (!needsSequencer() || sessionId !== playSessionId) return;
         }
 
-        if (sixteenthCounter === 0 || sixteenthCounter >= 4) {
-          if (lightsMode === 2) applyLightStep(carol.lightMode);
-          sixteenthCounter = len16 % 4;
-        } else {
-          sixteenthCounter += len16;
-        }
+        if (lightsMode === 2) applyLightStep(carol.lightMode);
 
         currentStep++;
-        stepTimeout = setTimeout(() => tickSequencer(sessionId), durationSec * 1000);
+        stepTimeout = setTimeout(() => tickSequencer(sessionId), durationMs);
       }
 
       function setVolumePct(pct) {

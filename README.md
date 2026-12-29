@@ -5,7 +5,7 @@ A self-contained, 100% offline, photorealistic browser emulator of the classic 1
 ## Features
 
 - **Authentic 5-Channel SCR Lighting (`S1`–`S5`)**: 29 miniature incandescent glass bulbs across all 5 hardware outputs — Red (`S1`), Golden Yellow (`S2`), Green (`S3`), Blue (`S4`), and Clear Warm White (`S5`) — rendered via pixel-aligned additive lightmaps with tungsten warm-up and cool-down inertia.
-- **25 Classic M668 Christmas Melodies**: 4-bit quantized dual-tone piezo synthesizer (Web Audio `AudioWorklet` with `ScriptProcessorNode` fallback) with subtle RC clock drift.
+- **25 Exact M668 Christmas Melodies**: Hardware-accurate 2-voice alternating-channel decaying square-wave chime synthesizer ($\tau = 0.39\text{ s}$) with exact ROM note frequencies and timings extracted from a real Mosdesign M668 chip recording (Web Audio `AudioWorklet` + `ScriptProcessorNode` fallback, subtle piezo EQ, and gentle RC drift).
 - **Original 1990s Box Controls**:
   - **`LIGHTS`** (`OFF` / `STEADY` / `FLASH`) — 3-position slide switch controlling off, all-on steady glow, or 5-channel animated light patterns.
   - **`MUSIC`** (`OFF` / `ON`) — independent 2-position slide switch for audio playback without interrupting the lights.
