@@ -12,6 +12,7 @@ A self-contained, 100% offline, photorealistic browser emulator of the classic 1
   - **`PUSH`** — round red button to skip to the next melody/program.
   - **`VOLUME`** — matte rotary knob (drag, scroll wheel, click-step, or arrow keys).
   - **`POWER`** — glowing red LED indicator.
+  - **Retro Casio Amber-Orange LCD Module** — standalone 90s LCD monitor resting below the controller with 7-segment track counter (`01/25`), `2×18` 5×7 dot-matrix title display, passive ghost crystal matrix, and warm side-LED amber-orange backlight that illuminates together with the lights.
 - **Single-File & Zero Dependencies**: Everything (raster assets, audio synth, and sequencer) is bundled inside [`index.html`](./index.html) (~376 KB).
 
 ## Usage

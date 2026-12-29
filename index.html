@@ -204,26 +204,17 @@
       box-shadow: inset 0 0 0 2px rgba(255, 232, 165, 0.85);
     }
 
-    /* Subtle English track caption (no backdrop-filter for iOS GPU memory safety) */
-    .bottom-caption {
+    /* Visually hidden screen-reader status (visual status lives on the retro Casio LCD canvas module) */
+    .sr-only {
       position: absolute;
-      left: 50%;
-      bottom: 2%;
-      transform: translateX(-50%);
-      padding: 0.45em 1.15em;
-      border-radius: 999px;
-      background: rgba(18, 7, 10, 0.82);
-      border: 1px solid rgba(255, 224, 185, 0.16);
-      font-size: clamp(11px, 1.55vw, 15px);
-      font-weight: 500;
-      letter-spacing: 0.015em;
-      color: rgba(248, 240, 230, 0.95);
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
       white-space: nowrap;
-      pointer-events: none;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-    }
-    .bottom-caption .muted {
-      color: rgba(226, 208, 198, 0.78);
+      border: 0;
     }
   </style>
 </head>
@@ -266,9 +257,9 @@
         <button type="button" class="switch-hit music-hit" data-pos="1" role="radio" aria-checked="false" aria-label="Music ON" title="Music: ON"></button>
       </div>
 
-      <!-- English status & track caption -->
-      <div id="bottom-caption" class="bottom-caption" aria-live="polite">
-        <span class="muted">Switch LIGHTS or MUSIC to ON</span>
+      <!-- Accessible status live region (visually rendered on the retro Casio LCD module) -->
+      <div id="bottom-caption" class="sr-only" aria-live="polite">
+        Switch LIGHTS or MUSIC to ON
       </div>
     </div>
   </main>
@@ -323,7 +314,475 @@
       let ledTarget = 0;
       let roomDarkness = 0;
       let roomDarkTarget = 0;
+      let lcdBacklightHeat = 0;
+      let lcdBacklightTarget = 0;
       let lastCtrlLit = 1;
+
+      /* ==========================================================================
+         1B. STANDALONE RETRO CASIO AMBER-ORANGE LCD MODULE (CANVAS COMPOSITED)
+         ========================================================================== */
+      const LCD_X = 348, LCD_Y = 742, LCD_W = 456, LCD_H = 84;
+      const LCD_PAD = 48;
+      const LCD_SPILL_PAD_X = 80, LCD_SPILL_PAD_Y = 64;
+      const LCD_WIN_X = 20, LCD_WIN_Y = 15, LCD_WIN_W = 416, LCD_WIN_H = 54;
+      const LCD_S = 2; // 2x supersampled internal crystal/bezel buffers
+
+      const LCD_FONT_5X7 = {
+        ' ': [0,0,0,0,0,0,0],
+        'A': [14,17,17,31,17,17,17], 'B': [30,17,17,30,17,17,30], 'C': [14,17,16,16,16,17,14],
+        'D': [28,18,17,17,17,18,28], 'E': [31,16,16,30,16,16,31], 'F': [31,16,16,30,16,16,16],
+        'G': [14,17,16,23,17,17,14], 'H': [17,17,17,31,17,17,17], 'I': [14,4,4,4,4,4,14],
+        'J': [7,2,2,2,18,18,12],     'K': [17,18,20,24,20,18,17], 'L': [16,16,16,16,16,16,31],
+        'M': [17,27,21,21,17,17,17], 'N': [17,25,21,19,17,17,17], 'O': [14,17,17,17,17,17,14],
+        'P': [30,17,17,30,16,16,16], 'Q': [14,17,17,17,21,18,13], 'R': [30,17,17,30,20,18,17],
+        'S': [15,16,16,14,1,1,30],   'T': [31,4,4,4,4,4,4],       'U': [17,17,17,17,17,17,14],
+        'V': [17,17,17,17,17,10,4],  'W': [17,17,17,21,21,27,17], 'X': [17,17,10,4,10,17,17],
+        'Y': [17,17,10,4,4,4,4],     'Z': [31,1,2,4,8,16,31],
+        '0': [14,19,21,21,25,17,14], '1': [4,12,4,4,4,4,14],      '2': [14,17,1,6,8,16,31],
+        '3': [30,1,1,14,1,1,30],     '4': [2,6,10,18,31,2,2],     '5': [31,16,30,1,1,17,14],
+        '6': [14,16,30,17,17,17,14], '7': [31,1,2,4,8,8,8],       '8': [14,17,17,14,17,17,14],
+        '9': [14,17,17,15,1,1,14],
+        '/': [1,2,2,4,8,8,16],       '-': [0,0,0,31,0,0,0],       '!': [4,4,4,4,4,0,4],
+        '.': [0,0,0,0,0,12,12],      ',': [0,0,0,0,4,4,8],        ':': [0,12,12,0,12,12,0],
+        '♪': [7,5,5,4,12,28,12]
+      };
+      const LCD_SEG7 = {
+        '0': 63, '1': 6, '2': 91, '3': 79, '4': 102, '5': 109,
+        '6': 125, '7': 7, '8': 127, '9': 111, '-': 64, ' ': 0
+      };
+
+      const lcdState = {
+        active: false,
+        track: '  ',
+        showTotal: false,
+        tag: '',
+        musicIcon: false,
+        line1: '',
+        line2: '',
+        dirty: true
+      };
+
+      function wrapLcd2x18(title) {
+        const s = title.toUpperCase();
+        if (s.length <= 18) return [s, ''];
+        const words = s.split(' ');
+        let l1 = '', l2 = '';
+        for (const w of words) {
+          if (!l1) l1 = w;
+          else if ((l1 + ' ' + w).length <= 18 && !l2) l1 += ' ' + w;
+          else l2 = l2 ? l2 + ' ' + w : w;
+        }
+        return [l1, l2];
+      }
+
+      function makeOffscreen(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        return c;
+      }
+
+      function traceChamferPath(c, x, y, w, h, ch) {
+        c.beginPath();
+        c.moveTo(x + ch, y);
+        c.lineTo(x + w - ch, y);
+        c.lineTo(x + w, y + ch);
+        c.lineTo(x + w, y + h - ch);
+        c.lineTo(x + w - ch, y + h);
+        c.lineTo(x + ch, y + h);
+        c.lineTo(x, y + h - ch);
+        c.lineTo(x, y + ch);
+        c.closePath();
+      }
+
+      function traceRoundRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + r);
+        c.lineTo(x + w, y + h - r);
+        c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        c.lineTo(x + r, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - r);
+        c.lineTo(x, y + r);
+        c.quadraticCurveTo(x, y, x + r, y);
+        c.closePath();
+      }
+
+      // Deterministic PRNG for matte plastic & LCD metallic reflector grain
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0; a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // Build static physical casing, shadows, amber backlight & passive glass once
+      const lcdShadowCanvas = makeOffscreen(LCD_W + LCD_PAD * 2, LCD_H + LCD_PAD * 2);
+      const lcdSpillCanvas = makeOffscreen(LCD_W + LCD_SPILL_PAD_X * 2, LCD_H + LCD_SPILL_PAD_Y * 2);
+      const lcdCasingCanvas = makeOffscreen(LCD_W, LCD_H);
+      const lcdBgOnCanvas = makeOffscreen(LCD_WIN_W * LCD_S, LCD_WIN_H * LCD_S);
+      const lcdBgOffCanvas = makeOffscreen(LCD_WIN_W * LCD_S, LCD_WIN_H * LCD_S);
+      const lcdGlassCanvas = makeOffscreen(LCD_WIN_W * LCD_S, LCD_WIN_H * LCD_S);
+      const lcdCrystalOnCanvas = makeOffscreen(LCD_WIN_W * LCD_S, LCD_WIN_H * LCD_S);
+      const lcdCrystalOffCanvas = makeOffscreen(LCD_WIN_W * LCD_S, LCD_WIN_H * LCD_S);
+
+      (function buildCasioLcdAssets() {
+        const rand = mulberry32(668);
+
+        // 1. Soft carpet contact shadow + ambient occlusion
+        const sc = lcdShadowCanvas.getContext('2d');
+        sc.save();
+        sc.shadowColor = 'rgba(0, 0, 0, 0.72)';
+        sc.shadowBlur = 18;
+        sc.shadowOffsetX = 4;
+        sc.shadowOffsetY = 8;
+        traceChamferPath(sc, LCD_PAD + 2, LCD_PAD + 2, LCD_W - 4, LCD_H - 4, 11);
+        sc.fillStyle = 'rgba(0, 0, 0, 0.85)';
+        sc.fill();
+        sc.shadowColor = 'rgba(0, 0, 0, 0.82)';
+        sc.shadowBlur = 6;
+        sc.shadowOffsetX = 1;
+        sc.shadowOffsetY = 3;
+        sc.fill();
+        sc.restore();
+
+        // 2. Warm amber-orange elliptical glow spill (reaches 0 alpha well inside canvas bounds — zero edge clipping)
+        const spc = lcdSpillCanvas.getContext('2d');
+        const spCx = LCD_SPILL_PAD_X + LCD_W * 0.46;
+        const spCy = LCD_SPILL_PAD_Y + LCD_H * 0.5;
+        const spRx = LCD_W * 0.58;
+        const spRy = LCD_H * 0.5 + LCD_SPILL_PAD_Y - 6;
+        spc.save();
+        spc.translate(spCx, spCy);
+        spc.scale(1, spRy / spRx);
+        const spGrad = spc.createRadialGradient(0, 0, spRx * 0.08, 0, 0, spRx);
+        spGrad.addColorStop(0.0, 'rgba(255, 132, 22, 0.34)');
+        spGrad.addColorStop(0.45, 'rgba(250, 108, 16, 0.16)');
+        spGrad.addColorStop(0.78, 'rgba(235, 86, 10, 0.035)');
+        spGrad.addColorStop(1.0, 'rgba(220, 75, 8, 0.0)');
+        spc.fillStyle = spGrad;
+        spc.fillRect(-spRx, -spRx, spRx * 2, spRx * 2);
+        spc.restore();
+
+        // 3. Matte dark charcoal-green molded plastic casing (octagonal chamfered corners)
+        const cc = lcdCasingCanvas.getContext('2d');
+        cc.save();
+        traceChamferPath(cc, 0, 0, LCD_W, LCD_H, 11);
+        cc.clip();
+        const bodyGrad = cc.createLinearGradient(0, 0, 0, LCD_H);
+        bodyGrad.addColorStop(0.0, '#2a322e');
+        bodyGrad.addColorStop(0.5, '#212724');
+        bodyGrad.addColorStop(1.0, '#181d1b');
+        cc.fillStyle = bodyGrad;
+        cc.fillRect(0, 0, LCD_W, LCD_H);
+
+        // Fine matte plastic grain
+        const imgData = cc.getImageData(0, 0, LCD_W, LCD_H);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] === 0) continue;
+          const n = (rand() - 0.5) * 14;
+          d[i] = Math.max(0, Math.min(255, d[i] + n));
+          d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+          d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
+        }
+        cc.putImageData(imgData, 0, 0);
+
+        // Top-left bevel highlight + bottom-right shade
+        cc.strokeStyle = 'rgba(110, 126, 118, 0.45)';
+        cc.lineWidth = 2;
+        cc.beginPath();
+        cc.moveTo(1, LCD_H - 11); cc.lineTo(1, 11); cc.lineTo(11, 1); cc.lineTo(LCD_W - 11, 1);
+        cc.stroke();
+        cc.strokeStyle = 'rgba(4, 6, 5, 0.80)';
+        cc.lineWidth = 2.5;
+        cc.beginPath();
+        cc.moveTo(LCD_W - 1, 11); cc.lineTo(LCD_W - 1, LCD_H - 11); cc.lineTo(LCD_W - 11, LCD_H - 1); cc.lineTo(11, LCD_H - 1);
+        cc.stroke();
+
+        // Inner chassis ridge
+        traceChamferPath(cc, 5, 5, LCD_W - 10, LCD_H - 10, 8);
+        cc.strokeStyle = 'rgba(72, 84, 78, 0.35)';
+        cc.lineWidth = 1;
+        cc.stroke();
+
+        // Brushed dark-gunmetal faceplate + deeply recessed LCD aperture wall
+        traceRoundRect(cc, 12, 10, LCD_W - 24, LCD_H - 20, 5);
+        cc.fillStyle = '#141716';
+        cc.fill();
+        cc.strokeStyle = 'rgba(68, 78, 73, 0.55)';
+        cc.lineWidth = 1;
+        cc.stroke();
+
+        traceRoundRect(cc, LCD_WIN_X - 3, LCD_WIN_Y - 3, LCD_WIN_W + 6, LCD_WIN_H + 6, 4);
+        cc.fillStyle = '#080909';
+        cc.fill();
+        cc.restore();
+
+        // 4. Authentic Casio uneven side-LED amber-orange backlight + passive olive-gray glass
+        const lw = LCD_WIN_W * LCD_S, lh = LCD_WIN_H * LCD_S;
+        const onCtx = lcdBgOnCanvas.getContext('2d');
+        const offCtx = lcdBgOffCanvas.getContext('2d');
+        const onImg = onCtx.createImageData(lw, lh);
+        const offImg = offCtx.createImageData(lw, lh);
+        const onD = onImg.data, offD = offImg.data;
+        for (let y = 0; y < lh; y++) {
+          const vy = y / (lh - 1);
+          const vertVig = 1 - 0.14 * Math.pow((vy - 0.5) * 2, 2);
+          for (let x = 0; x < lw; x++) {
+            const vx = x / (lw - 1);
+            const idx = (y * lw + x) * 4;
+            const gn = (rand() - 0.5) * 7;
+            // Side-lit amber-orange Casio LED (brighter on left edge, gentle warm fill on right)
+            const leftLed = Math.exp(-(Math.pow(vx * 2.15, 2) + Math.pow((vy - 0.5) * 1.55, 2)));
+            const rightLed = 0.35 * Math.exp(-(Math.pow((1 - vx) * 2.6, 2) + Math.pow((vy - 0.5) * 1.7, 2)));
+            const glow = (0.76 + 0.34 * leftLed + 0.18 * rightLed) * vertVig;
+            onD[idx] = Math.min(255, Math.max(0, 238 * glow + gn));
+            onD[idx + 1] = Math.min(255, Math.max(0, (114 + 34 * leftLed) * glow + gn * 0.7));
+            onD[idx + 2] = Math.min(255, Math.max(0, (12 + 16 * leftLed) * glow + gn * 0.3));
+            onD[idx + 3] = 255;
+
+            // Unlit reflective olive-gray vintage Casio LCD glass
+            const gOff = (0.92 + 0.14 * (1 - vx * 0.6 - vy * 0.4)) * vertVig;
+            offD[idx] = Math.min(255, Math.max(0, 114 * gOff + gn * 0.6));
+            offD[idx + 1] = Math.min(255, Math.max(0, 118 * gOff + gn * 0.6));
+            offD[idx + 2] = Math.min(255, Math.max(0, 100 * gOff + gn * 0.6));
+            offD[idx + 3] = 255;
+          }
+        }
+        onCtx.putImageData(onImg, 0, 0);
+        offCtx.putImageData(offImg, 0, 0);
+
+        // 5. Recessed inner bezel shadow & subtle angled acrylic glass reflection
+        const gc = lcdGlassCanvas.getContext('2d');
+        const topSh = gc.createLinearGradient(0, 0, 0, 10 * LCD_S);
+        topSh.addColorStop(0, 'rgba(10, 4, 0, 0.58)');
+        topSh.addColorStop(1, 'rgba(10, 4, 0, 0)');
+        gc.fillStyle = topSh;
+        gc.fillRect(0, 0, lw, 10 * LCD_S);
+
+        const leftSh = gc.createLinearGradient(0, 0, 8 * LCD_S, 0);
+        leftSh.addColorStop(0, 'rgba(10, 4, 0, 0.46)');
+        leftSh.addColorStop(1, 'rgba(10, 4, 0, 0)');
+        gc.fillStyle = leftSh;
+        gc.fillRect(0, 0, 8 * LCD_S, lh);
+
+        const botHi = gc.createLinearGradient(0, lh - 4 * LCD_S, 0, lh);
+        botHi.addColorStop(0, 'rgba(255, 220, 175, 0)');
+        botHi.addColorStop(1, 'rgba(255, 220, 175, 0.16)');
+        gc.fillStyle = botHi;
+        gc.fillRect(0, lh - 4 * LCD_S, lw, 4 * LCD_S);
+
+        gc.fillStyle = 'rgba(255, 246, 228, 0.065)';
+        gc.beginPath();
+        gc.moveTo(0, 0); gc.lineTo(lw * 0.52, 0); gc.lineTo(lw * 0.36, lh); gc.lineTo(0, lh);
+        gc.closePath();
+        gc.fill();
+      })();
+
+      function drawLcd7Seg(c, x, y, w, h, t, ch, fill) {
+        const mask = LCD_SEG7[ch] || 0;
+        if (!mask) return;
+        const g = 1.4, mh = h * 0.5, skew = 0.10;
+        const sk = (px, py) => [px + (h - (py - y)) * skew, py];
+        const polys = [
+          [[x+t*0.6+g, y], [x+w-t*0.6-g, y], [x+w-t-g, y+t], [x+t+g, y+t]],
+          [[x+w, y+t*0.6+g], [x+w, y+mh-g], [x+w-t, y+mh-t*0.5-g], [x+w-t, y+t+g]],
+          [[x+w, y+mh+g], [x+w, y+h-t*0.6-g], [x+w-t, y+h-t-g], [x+w-t, y+mh+t*0.5+g]],
+          [[x+t+g, y+h-t], [x+w-t-g, y+h-t], [x+w-t*0.6-g, y+h], [x+t*0.6+g, y+h]],
+          [[x, y+mh+g], [x+t, y+mh+t*0.5+g], [x+t, y+h-t-g], [x, y+h-t*0.6-g]],
+          [[x, y+t*0.6+g], [x+t, y+t+g], [x+t, y+mh-t*0.5-g], [x, y+mh-g]],
+          [[x+t*0.5+g, y+mh], [x+t+g, y+mh-t*0.5], [x+w-t-g, y+mh-t*0.5], [x+w-t*0.5-g, y+mh], [x+w-t-g, y+mh+t*0.5], [x+t+g, y+mh+t*0.5]]
+        ];
+        c.fillStyle = fill;
+        for (let b = 0; b < 7; b++) {
+          if (!(mask & (1 << b))) continue;
+          const pts = polys[b];
+          c.beginPath();
+          const p0 = sk(pts[0][0], pts[0][1]);
+          c.moveTo(p0[0], p0[1]);
+          for (let k = 1; k < pts.length; k++) {
+            const pk = sk(pts[k][0], pts[k][1]);
+            c.lineTo(pk[0], pk[1]);
+          }
+          c.closePath();
+          c.fill();
+        }
+      }
+
+      function drawLcdMatrix(c, txt, sx, sy, dotSz, gap, fill) {
+        const stepX = 5 * (dotSz + gap) + 2.5 * dotSz;
+        c.fillStyle = fill;
+        for (let ci = 0; ci < txt.length; ci++) {
+          const rows = LCD_FONT_5X7[txt[ci].toUpperCase()] || LCD_FONT_5X7[' '];
+          const cx0 = sx + ci * stepX;
+          for (let r = 0; r < 7; r++) {
+            const bits = rows[r];
+            if (!bits) continue;
+            const py = sy + r * (dotSz + gap);
+            for (let col = 0; col < 5; col++) {
+              if (bits & (16 >> col)) {
+                c.fillRect(cx0 + col * (dotSz + gap), py, dotSz, dotSz);
+              }
+            }
+          }
+        }
+      }
+
+      function renderCrystalPass(targetCanvas, isBacklitStyle) {
+        const S = LCD_S;
+        const lw = targetCanvas.width, lh = targetCanvas.height;
+        const c = targetCanvas.getContext('2d');
+        c.clearRect(0, 0, lw, lh);
+
+        const ghostCol = isBacklitStyle ? 'rgba(54, 24, 4, 0.11)' : 'rgba(22, 26, 18, 0.10)';
+        const shadCol  = isBacklitStyle ? 'rgba(68, 24, 0, 0.30)' : 'rgba(16, 18, 12, 0.22)';
+        const onCol    = isBacklitStyle ? 'rgba(26, 11, 3, 0.92)' : 'rgba(26, 30, 22, 0.78)';
+        const divCol   = isBacklitStyle ? 'rgba(45, 20, 4, 0.38)' : 'rgba(25, 28, 20, 0.24)';
+
+        const segX = 14 * S, segY = 14 * S, segW = 18 * S, segH = 30 * S, segT = 3.5 * S;
+        const s25X = segX + 2 * (segW + 7 * S) + 2 * S, s25Y = segY + 17 * S;
+        const dmX = 114 * S, dmY1 = 8 * S, dmY2 = 30 * S;
+        const dotSz = 2.1 * S, dotGap = 0.6 * S, cols = 18;
+        const cellW = 5 * (dotSz + dotGap) + 2.6 * S;
+
+        // 1. Always draw faint passive ghost segments & 2x18 dot-matrix grid
+        drawLcd7Seg(c, segX, segY, segW, segH, segT, '8', ghostCol);
+        drawLcd7Seg(c, segX + segW + 7 * S, segY, segW, segH, segT, '8', ghostCol);
+        drawLcdMatrix(c, '/25', s25X, s25Y, 1.45 * S, 0.45 * S, ghostCol);
+        drawLcdMatrix(c, '♪', 15 * S, 4 * S, 0.9 * S, 0.35 * S, ghostCol);
+
+        c.fillStyle = ghostCol;
+        for (const ry of [dmY1, dmY2]) {
+          for (let ci = 0; ci < cols; ci++) {
+            const cx0 = dmX + ci * cellW;
+            for (let r = 0; r < 7; r++) {
+              const py = ry + r * (dotSz + dotGap);
+              for (let col = 0; col < 5; col++) {
+                c.fillRect(cx0 + col * (dotSz + dotGap), py, dotSz, dotSz);
+              }
+            }
+          }
+        }
+
+        // Hairline vertical LCD divider
+        c.fillStyle = divCol;
+        c.fillRect(104 * S, 6 * S, 1 * S, lh - 12 * S);
+
+        if (!lcdState.active) return;
+
+        // 2. Parallax crystal shadow + crisp active liquid crystals
+        const dx = 1.5 * S, dy = 1.7 * S;
+        const drawActive = (ox, oy, col) => {
+          if (lcdState.musicIcon) drawLcdMatrix(c, '♪', 15 * S + ox, 4 * S + oy, 0.9 * S, 0.35 * S, col);
+          if (lcdState.tag) drawLcdMatrix(c, lcdState.tag, 30 * S + ox, 4 * S + oy, 0.85 * S, 0.35 * S, col);
+          const tr = (lcdState.track + '  ').slice(0, 2);
+          drawLcd7Seg(c, segX + ox, segY + oy, segW, segH, segT, tr[0], col);
+          drawLcd7Seg(c, segX + segW + 7 * S + ox, segY + oy, segW, segH, segT, tr[1], col);
+          if (lcdState.showTotal) drawLcdMatrix(c, '/25', s25X + ox, s25Y + oy, 1.45 * S, 0.45 * S, col);
+          const lines = [[lcdState.line1, dmY1], [lcdState.line2, dmY2]];
+          c.fillStyle = col;
+          for (const [txt, ry] of lines) {
+            if (!txt) continue;
+            for (let ci = 0; ci < Math.min(cols, txt.length); ci++) {
+              const rows = LCD_FONT_5X7[txt[ci].toUpperCase()] || LCD_FONT_5X7[' '];
+              const cx0 = dmX + ci * cellW + ox;
+              for (let r = 0; r < 7; r++) {
+                const bits = rows[r];
+                if (!bits) continue;
+                const py = ry + r * (dotSz + dotGap) + oy;
+                for (let colI = 0; colI < 5; colI++) {
+                  if (bits & (16 >> colI)) c.fillRect(cx0 + colI * (dotSz + dotGap), py, dotSz, dotSz);
+                }
+              }
+            }
+          }
+        };
+        drawActive(dx, dy, shadCol);
+        drawActive(0, 0, onCol);
+      }
+
+      function refreshLcdBuffersIfNeeded() {
+        if (!lcdState.dirty) return;
+        renderCrystalPass(lcdCrystalOnCanvas, true);
+        renderCrystalPass(lcdCrystalOffCanvas, false);
+        lcdState.dirty = false;
+      }
+
+      function drawCasioLcdModule(effectiveDark) {
+        refreshLcdBuffersIfNeeded();
+
+        // 1. Contact shadow on carpet
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.drawImage(lcdShadowCanvas, LCD_X - LCD_PAD, LCD_Y - LCD_PAD);
+
+        // 2. Warm amber-orange additive spill onto carpet when backlit
+        if (lcdBacklightHeat > 0.004) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = lcdBacklightHeat * (0.42 + 0.58 * roomDarkness);
+          ctx.drawImage(lcdSpillCanvas, LCD_X - LCD_SPILL_PAD_X, LCD_Y - LCD_SPILL_PAD_Y);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = 1;
+        }
+
+        // 3. Outer physical plastic chassis (shaded consistently with evening room dimming)
+        ctx.drawImage(lcdCasingCanvas, LCD_X, LCD_Y);
+        if (effectiveDark > 0.004) {
+          ctx.save();
+          traceChamferPath(ctx, LCD_X, LCD_Y, LCD_W, LCD_H, 11);
+          ctx.clip();
+          ctx.fillStyle = `rgba(5, 4, 10, ${(effectiveDark * 0.62).toFixed(3)})`;
+          ctx.fillRect(LCD_X, LCD_Y, LCD_W, LCD_H);
+          ctx.restore();
+        }
+
+        // 4. Recessed LCD glass window (cross-fade passive daylight glass -> glowing Casio orange backlight)
+        const wx = LCD_X + LCD_WIN_X, wy = LCD_Y + LCD_WIN_Y;
+        ctx.save();
+        traceRoundRect(ctx, wx, wy, LCD_WIN_W, LCD_WIN_H, 3);
+        ctx.clip();
+
+        ctx.globalAlpha = 1;
+        ctx.drawImage(lcdBgOffCanvas, wx, wy, LCD_WIN_W, LCD_WIN_H);
+        if (effectiveDark > 0.004 && lcdBacklightHeat < 0.995) {
+          ctx.fillStyle = `rgba(6, 5, 10, ${(effectiveDark * 0.58 * (1 - lcdBacklightHeat)).toFixed(3)})`;
+          ctx.fillRect(wx, wy, LCD_WIN_W, LCD_WIN_H);
+        }
+        if (lcdBacklightHeat > 0.004) {
+          ctx.globalAlpha = lcdBacklightHeat;
+          ctx.drawImage(lcdBgOnCanvas, wx, wy, LCD_WIN_W, LCD_WIN_H);
+        }
+
+        // Liquid-crystal layer (cross-fade passive contrast -> rich warm backlit contrast)
+        if (lcdBacklightHeat < 0.995) {
+          ctx.globalAlpha = 1 - lcdBacklightHeat;
+          ctx.drawImage(lcdCrystalOffCanvas, wx, wy, LCD_WIN_W, LCD_WIN_H);
+        }
+        if (lcdBacklightHeat > 0.004) {
+          ctx.globalAlpha = lcdBacklightHeat;
+          ctx.drawImage(lcdCrystalOnCanvas, wx, wy, LCD_WIN_W, LCD_WIN_H);
+        }
+
+        // Inner recessed shadow & subtle glass glare
+        ctx.globalAlpha = 1;
+        ctx.drawImage(lcdGlassCanvas, wx, wy, LCD_WIN_W, LCD_WIN_H);
+        ctx.restore();
+
+        // Warm amber bounce highlight on inner bezel lip when backlit
+        if (lcdBacklightHeat > 0.004) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = `rgba(255, 140, 32, ${(0.34 * lcdBacklightHeat).toFixed(3)})`;
+          ctx.lineWidth = 2.5;
+          traceRoundRect(ctx, wx - 2, wy - 2, LCD_WIN_W + 4, LCD_WIN_H + 4, 4);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
 
       function renderCanvas() {
         if (!imgBase.complete || imgBase.naturalWidth === 0) return;
@@ -367,6 +826,9 @@
           ctx.globalAlpha = ledHeat;
           ctx.drawImage(imgLed, 615, 273, 80, 80);
         }
+
+        /* 4. Standalone retro Casio amber-orange backlit LCD module */
+        drawCasioLcdModule(effectiveDark);
 
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
@@ -413,7 +875,18 @@
           }
         }
 
-        if (changed || canvasDirty) {
+        if (lcdBacklightHeat !== lcdBacklightTarget) {
+          const tau = lcdBacklightTarget > lcdBacklightHeat ? 0.065 : 0.14;
+          const alpha = 1 - Math.exp(-dtSec / tau);
+          let lb = lcdBacklightHeat + (lcdBacklightTarget - lcdBacklightHeat) * alpha;
+          if (Math.abs(lcdBacklightTarget - lb) < 0.003) lb = lcdBacklightTarget;
+          if (lb !== lcdBacklightHeat) {
+            lcdBacklightHeat = lb;
+            changed = true;
+          }
+        }
+
+        if (changed || canvasDirty || lcdState.dirty) {
           renderCanvas();
         }
       }
@@ -883,6 +1356,7 @@
       let beatCounter = 0;
       let sixteenthCounter = 0;
       let stepTimeout = null;
+      let nextStepDeadlineMs = 0;
       let playSessionId = 0;
       let driftPhase = 0;
       let volumePct = 70;
@@ -944,24 +1418,56 @@
         beatCounter++;
       }
 
+      let lcdNoticeTimer = null;
+      function updateLcdDisplay(opts) {
+        lcdState.active = opts.active;
+        lcdState.track = opts.track || '  ';
+        lcdState.showTotal = Boolean(opts.showTotal);
+        lcdState.tag = opts.tag || '';
+        lcdState.musicIcon = Boolean(opts.musicIcon);
+        lcdState.line1 = opts.line1 || '';
+        lcdState.line2 = opts.line2 || '';
+        lcdState.dirty = true;
+        canvasDirty = true;
+      }
+
       function refreshUI() {
+        clearTimeout(lcdNoticeTimer);
         thumbLights.dataset.pos = String(lightsMode);
         thumbMusic.dataset.pos = musicOn ? '1' : '0';
         lightsHits.forEach((b, i) => b.setAttribute('aria-checked', String(i === lightsMode)));
         musicHits.forEach((b, i) => b.setAttribute('aria-checked', String((i === 1) === musicOn)));
         ledTarget = isPowerOn() ? 1 : 0;
         roomDarkTarget = lightsMode > 0 ? 1 : 0;
+        // Casio amber-orange backlight illuminates smoothly together with the lights
+        lcdBacklightTarget = lightsMode > 0 ? 1 : 0;
 
         const carol = CAROLS[currentTrack];
         const num = String(carol.id).padStart(2, '0');
+        const [l1, l2] = wrapLcd2x18(carol.title);
         if (!isPowerOn()) {
-          bottomCaption.innerHTML = `<span class="muted">Switch LIGHTS or MUSIC to ON</span>`;
+          bottomCaption.textContent = 'Switch LIGHTS or MUSIC to ON';
+          updateLcdDisplay({ active: false });
         } else if (musicOn) {
-          bottomCaption.innerHTML = `♫ ${num} / 25 — ${carol.title}`;
+          bottomCaption.textContent = `${num} / 25 — ${carol.title}`;
+          updateLcdDisplay({
+            active: true, track: num, showTotal: true,
+            tag: lightsMode === 2 ? 'PLAY' : (lightsMode === 1 ? 'PLAY' : 'PLAY'),
+            musicIcon: true, line1: l1, line2: l2
+          });
         } else if (lightsMode === 1) {
-          bottomCaption.innerHTML = `Lights: Steady (5 Channels)`;
+          bottomCaption.textContent = 'Lights: Steady (5 Channels)';
+          updateLcdDisplay({
+            active: true, track: '--', showTotal: false,
+            tag: 'STDY', musicIcon: false,
+            line1: 'LIGHTS: STEADY', line2: '5 CHANNELS ON'
+          });
         } else {
-          bottomCaption.innerHTML = `Lights: Flash • ${num} / 25 — ${carol.title}`;
+          bottomCaption.textContent = `Lights: Flash — ${num} / 25 — ${carol.title}`;
+          updateLcdDisplay({
+            active: true, track: num, showTotal: true,
+            tag: 'FLSH', musicIcon: false, line1: l1, line2: l2
+          });
         }
       }
 
@@ -976,6 +1482,7 @@
           currentStep = 0;
           beatCounter = 0;
           sixteenthCounter = 0;
+          nextStepDeadlineMs = 0;
           currentDriftRatio = 1.0;
         }
       }
@@ -985,6 +1492,7 @@
           clearTimeout(stepTimeout);
           playSessionId++;
           sequencerRunning = true;
+          nextStepDeadlineMs = performance.now();
           tickSequencer(playSessionId);
         }
       }
@@ -1032,7 +1540,14 @@
         pushFlashTimer = setTimeout(() => btnPush.classList.remove('pressed'), 120);
 
         if (!isPowerOn()) {
-          bottomCaption.innerHTML = `<span class="muted">Switch LIGHTS or MUSIC to ON first</span>`;
+          bottomCaption.textContent = 'Switch LIGHTS or MUSIC to ON first';
+          updateLcdDisplay({
+            active: true, track: '--', showTotal: false,
+            tag: 'OFF', musicIcon: false,
+            line1: 'SWITCH LIGHTS OR', line2: 'MUSIC TO ON'
+          });
+          clearTimeout(lcdNoticeTimer);
+          lcdNoticeTimer = setTimeout(() => { if (!isPowerOn()) refreshUI(); }, 1800);
           return;
         }
         currentTrack = (currentTrack + 1) % CAROLS.length;
@@ -1051,6 +1566,7 @@
             if (mySession !== playSessionId) return;
           }
           refreshUI();
+          nextStepDeadlineMs = performance.now();
           tickSequencer(mySession);
         } else {
           refreshUI();
@@ -1072,17 +1588,24 @@
               beatCounter = 0;
               sixteenthCounter = 0;
               refreshUI();
+              nextStepDeadlineMs = performance.now();
               tickSequencer(sessionId);
             }
           }, 900);
           return;
         }
 
+        const nowMs = performance.now();
+        if (!nextStepDeadlineMs || nowMs - nextStepDeadlineMs > 1500) {
+          nextStepDeadlineMs = nowMs;
+        }
+
+        // Subtle RC oscillator warmth on pitch only; tempo stays locked to exact M668 tick grid
         driftPhase += 0.08;
-        currentDriftRatio = 1 + Math.sin(driftPhase) * 0.0018;
+        currentDriftRatio = 1 + Math.sin(driftPhase) * 0.0008;
         const [note, ticks] = carol.seq[currentStep];
         const freq = getChipFreq(note);
-        const durationMs = (ticks * carol.tickMs) / currentDriftRatio;
+        const durationMs = ticks * carol.tickMs;
 
         if (musicOn && freq > 0) {
           await audioEngine.triggerNote(freq);
@@ -1092,7 +1615,9 @@
         if (lightsMode === 2) applyLightStep(carol.lightMode);
 
         currentStep++;
-        stepTimeout = setTimeout(() => tickSequencer(sessionId), durationMs);
+        nextStepDeadlineMs += durationMs;
+        const delayMs = Math.max(4, nextStepDeadlineMs - performance.now());
+        stepTimeout = setTimeout(() => tickSequencer(sessionId), delayMs);
       }
 
       function setVolumePct(pct) {
